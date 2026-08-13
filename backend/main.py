@@ -127,6 +127,7 @@ ALLOWED_ORIGINS = list(set([
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ALLOWED_ORIGINS,
+    allow_origin_regex=r"https://.*\.vercel\.app",
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -137,7 +138,9 @@ app.add_middleware(
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     origin = request.headers.get("origin", "")
-    allow_origin = origin if origin in ALLOWED_ORIGINS else ALLOWED_ORIGINS[0]
+    import re
+    is_vercel = bool(re.match(r"https://.*\.vercel\.app", origin))
+    allow_origin = origin if (origin in ALLOWED_ORIGINS or is_vercel) else ALLOWED_ORIGINS[0]
     logger.error(f"Unhandled exception: {exc}", exc_info=True)
     return JSONResponse(
         status_code=500,
