@@ -12,3 +12,5 @@ pillow
 pandas
 openpyxl
 google-genai
+pymongo
+dnspython

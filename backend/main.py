@@ -13,8 +13,8 @@ from fastapi.staticfiles import StaticFiles
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from contextlib import asynccontextmanager
-from sqlmodel import SQLModel, Session
 from database import engine
+from sqlmodel import SQLModel, Session
 import logging
 
 # Configure logging

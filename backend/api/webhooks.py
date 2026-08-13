@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
-from sqlmodel import Session, select
 from database import get_session, engine
+from sqlmodel import Session, select
 from models import Contact, WhatsAppSession, BulkContact, User
 from services.extractor import extractor, auto_correct_arn_ocr
 from pydantic import BaseModel
