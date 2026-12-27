@@ -268,24 +268,9 @@ export default function BulkDataPage() {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
         <div>
-          <div className="flex items-center gap-3 mb-2 md:mb-3">
-            <div
-              className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-bright)' }}
-            >
-              <Database size={16} className="md:w-5 md:h-5 text-[var(--purple-mid)]" />
-            </div>
-            <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-[var(--purple-mid)]">
-              Excel Vision Parser Staging
-            </p>
-          </div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)] mb-1 md:mb-2">
+          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
             Bulk <span className="gradient-text">Data Approval</span>
           </h1>
-          <p className="text-xs md:text-sm font-bold flex flex-wrap items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-            <ShieldCheck size={14} className="text-emerald-600" />
-            Temporary holding area for multi-lead Excel screenshots. Verify details before adding to Leads.
-          </p>
         </div>
       </div>
 

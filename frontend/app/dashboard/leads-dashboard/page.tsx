@@ -88,7 +88,6 @@ export default function LeadsDashboard() {
   const [filterProduct, setFilterProduct] = useState('');
   const [filterCustomerType, setFilterCustomerType] = useState('');
   const [filterCardActive, setFilterCardActive] = useState('');
-  const [filterScore, setFilterScore] = useState('');
   const [filterSession, setFilterSession] = useState('');
   
   // Export Date Range Filters
@@ -257,7 +256,6 @@ export default function LeadsDashboard() {
   const uniqueCustomerTypes = Array.from(new Set(leads.map(l => l.customer_type).filter(Boolean))) as string[];
   const uniqueCardActiveStatuses = Array.from(new Set(leads.map(l => l.card_active_status).filter(Boolean))) as string[];
   const uniqueSessions = Array.from(new Set(leads.map(l => l.session_id).filter(Boolean))) as string[];
-  const uniqueScores = Array.from(new Set(leads.map(l => l.lead_score).filter(Boolean))) as string[];
 
   // ── Resilient Filtering Heuristic ──
   const filteredLeads = leads.filter(lead => {
@@ -273,11 +271,10 @@ export default function LeadsDashboard() {
     const matchProduct = !filterProduct || lead.product_des === filterProduct;
     const matchCustomerType = !filterCustomerType || lead.customer_type === filterCustomerType;
     const matchCardActive = !filterCardActive || lead.card_active_status === filterCardActive;
-    const matchScore = !filterScore || lead.lead_score === filterScore;
     const matchSession = !filterSession || lead.session_id === filterSession;
 
     return matchSearch && matchState && matchDecision && matchKyc && matchProduct && 
-           matchCustomerType && matchCardActive && matchScore && matchSession;
+           matchCustomerType && matchCardActive && matchSession;
   });
 
   // ── Dynamic calculations based on FILTERED results ──
@@ -434,7 +431,6 @@ export default function LeadsDashboard() {
     setFilterProduct('');
     setFilterCustomerType('');
     setFilterCardActive('');
-    setFilterScore('');
     setFilterSession('');
     setStartDate('');
     setEndDate('');
@@ -442,7 +438,7 @@ export default function LeadsDashboard() {
 
   const isFiltersActive = searchTerm || filterState || filterDecision || filterKyc || 
                           filterProduct || filterCustomerType || filterCardActive || 
-                          filterScore || filterSession || startDate || endDate;
+                          filterSession || startDate || endDate;
 
   const handleExportMatched = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
@@ -459,19 +455,9 @@ export default function LeadsDashboard() {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
         <div>
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-8 h-8 md:w-9 md:h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-bright)' }}>
-              <Sparkles size={16} className="text-[var(--purple-mid)]" />
-            </div>
-            <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-[var(--purple-mid)]">Dynamic Outcome Center</p>
-          </div>
-          <h2 className="text-4xl md:text-5xl font-black tracking-tight text-[var(--text-primary)] mb-2">
+          <h2 className="text-4xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
             Leads <span className="gradient-text">Dashboard</span>
           </h2>
-          <p className="text-sm md:text-base font-medium" style={{ color: 'var(--text-secondary)' }}>
-            Real-time outcome analysis, conversion rates, and business parameter mapping.
-          </p>
         </div>
 
         <div className="flex gap-2.5">
@@ -692,19 +678,6 @@ export default function LeadsDashboard() {
                 >
                   <option value="">All Active</option>
                   {uniqueCardActiveStatuses.map(a => <option key={a} value={a}>{a}</option>)}
-                </select>
-              </div>
-
-              {/* 8. Filter by Lead Score */}
-              <div className="space-y-1">
-                <label className="block text-[9px] font-black uppercase tracking-wider text-[var(--text-muted)]">Lead Score</label>
-                <select 
-                  value={filterScore} 
-                  onChange={e => setFilterScore(e.target.value)}
-                  className="input-dark w-full px-3 py-2.5 rounded-lg font-bold text-xs cursor-pointer outline-none"
-                >
-                  <option value="">All Scores</option>
-                  {uniqueScores.map(sc => <option key={sc} value={sc}>{sc === 'Hot' ? '🔥 Hot' : sc === 'Warm' ? '⚡ Warm' : '❄️ Cold'}</option>)}
                 </select>
               </div>
 
@@ -1498,10 +1471,6 @@ export default function LeadsDashboard() {
                           <div>
                             <p className="text-[8px] font-black uppercase tracking-wider text-[var(--text-muted)]">State</p>
                             <p className="text-[var(--text-primary)] font-black truncate">{lead.state || 'N/A'}</p>
-                          </div>
-                          <div>
-                            <p className="text-[8px] font-black uppercase tracking-wider text-[var(--text-muted)]">Score Rank</p>
-                            <p className="text-[var(--text-primary)] font-black truncate">{lead.lead_score === 'Hot' ? '🔥 Hot' : lead.lead_score === 'Warm' ? '⚡ Warm' : '❄️ Cold'}</p>
                           </div>
                         </div>
                       </div>

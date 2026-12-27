@@ -99,8 +99,7 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
            - mobile: The extracted phone number or "absent".
            - email: The extracted email or "absent".
            - arn: The extracted Application Reference Number (ARN) / UTR or "absent".
-        3. lead_score: "Hot/Warm/Cold" (overall score for the interaction).
-        4. confidence: 0.0 to 1.0 (overall confidence of extraction).
+        3. confidence: 0.0 to 1.0 (overall confidence of extraction).
         
         CRITICAL RULES:
         - You MUST use "absent" for any field not found inside any lead object.
@@ -118,7 +117,6 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
                     "arn": "string or \"absent\""
                 }}
             ],
-            "lead_score": "Hot/Warm/Cold",
             "confidence": 0.0 to 1.0
         }}
     """
@@ -506,18 +504,12 @@ class ExtractorService:
         if name == "absent":
             name = "absent"
 
-        # Calculate lead score
-        lead_score = "Cold"
         confidence = 0.3
-        
         if email != "absent" and mobile != "absent":
-            lead_score = "Hot"
             confidence = 0.9
         elif email != "absent" or mobile != "absent":
-            lead_score = "Warm"
             confidence = 0.7
         elif name != "absent":
-            lead_score = "Warm"
             confidence = 0.5
 
         return {
@@ -525,7 +517,6 @@ class ExtractorService:
             "mobile": mobile,
             "email": email,
             "arn": arn,
-            "lead_score": lead_score,
             "confidence": confidence
         }
 
@@ -602,8 +593,8 @@ class ExtractorService:
                     await asyncio.sleep(wait_sec)
                 else:
                     print(f"❌ Groq API returned status {response.status_code}: {response.text}")
-                    if response.status_code == 401:
-                        # Permanent authentication failure, do not retry
+                    if response.status_code in (400, 401, 403, 404):
+                        # Permanent client/model error, do not retry
                         break
                     if attempt == max_retries:
                         break

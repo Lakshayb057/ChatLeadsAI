@@ -54,12 +54,9 @@ services/whatsapp/auth/
 services/whatsapp/auth_info/
 services/whatsapp/media/
 
-# Git Remotes and Push Commands
+# Git Remote
+# https://github.com/Lakshayb057/ChatLeadsAI.git
 #
-# Configured origin to push to both repositories simultaneously:
-# Abhi: https://github.com/gargabhi999-hub/ChatLeadsAI.git
-# Lakshay: https://github.com/lakshayb0052/ChatLeadsAI.git
-#
-# To push the project to both repositories, run:
+# To push the project, run:
 # git push -u origin main
 

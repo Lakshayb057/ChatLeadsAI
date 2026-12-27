@@ -101,6 +101,7 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
             session.qr_code = data.qr_code
             session.status = data.status or "linking"
             session.last_seen = datetime.datetime.utcnow()
+            db.add(session)
         
         # 3. Save to Database
         db.commit()
@@ -182,6 +183,7 @@ async def revoke_session(
     
     session.status = "disconnected"
     session.qr_code = None
+    db.add(session)
     db.commit()
 
     from core.ws import manager

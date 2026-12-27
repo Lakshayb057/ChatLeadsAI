@@ -202,19 +202,9 @@ export default function CompaniesPage() {
       {/* Upper header */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
         <div>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="w-9 h-9 rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-bright)' }}>
-              <Briefcase size={16} className="text-[var(--purple-mid)]" />
-            </div>
-            <p className="text-xs font-black uppercase tracking-[0.25em] text-[var(--purple-mid)]">Super Admin Command Center</p>
-          </div>
           <h2 className="text-4xl font-black tracking-tight text-[var(--text-primary)]">
             Client <span className="gradient-text">Companies</span>
           </h2>
-          <p className="text-xs font-bold text-[var(--text-secondary)] mt-1">
-            Provision workspaces, configure API allocations, and manage active WhatsApp quotas.
-          </p>
         </div>
         <button onClick={handleAddClick}
           className="btn-primary px-6 py-3.5 rounded-xl font-black text-sm flex items-center gap-2 group">

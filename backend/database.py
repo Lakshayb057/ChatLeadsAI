@@ -18,7 +18,7 @@ logger = logging.getLogger("database")
 # User's new MongoDB Atlas connection string
 DATABASE_URL = os.getenv(
     "DATABASE_URL", 
-    "mongodb+srv://Lakshay:Lakshay@chatleadsai.yksrnnu.mongodb.net/chatleads?appName=ChatleadsAI"
+    "mongodb+srv://lakshay:Lakshay123@chatleadai.ax8dpzo.mongodb.net/chatleads"
 )
 
 # Ensure the database name is resolved correctly
@@ -187,9 +187,12 @@ class MongoQuery:
         from sqlalchemy.sql.functions import Function
         if isinstance(model_or_field, Function) and model_or_field.name == "count":
             self.is_scalar_count = True
-            arg = model_or_field.clause_exprs[0]
-            if hasattr(arg, "class_"):
+            clauses = getattr(model_or_field, "clause_exprs", None) or list(getattr(model_or_field, "clauses", []))
+            arg = clauses[0] if clauses else None
+            if arg is not None and hasattr(arg, "class_"):
                 self.model = arg.class_
+            elif arg is not None and hasattr(arg, "_annotations") and "parententity" in arg._annotations:
+                self.model = arg._annotations["parententity"].class_
             else:
                 self.model = None
         elif hasattr(model_or_field, "__fields__") or hasattr(model_or_field, "__table__"):

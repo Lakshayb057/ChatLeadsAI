@@ -220,13 +220,6 @@ export default function SettingsPage() {
     >
       {/* Header */}
       <div>
-        <div className="flex items-center gap-2 md:gap-3 mb-2 md:mb-3">
-          <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl flex items-center justify-center"
-            style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-bright)' }}>
-            <Zap size={16} className="md:w-4.5 md:h-4.5 text-[var(--purple-mid)]" />
-          </div>
-          <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-[var(--purple-mid)]">Platform Controls</p>
-        </div>
         <h2 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
           System <span className="gradient-text">Settings</span>
         </h2>

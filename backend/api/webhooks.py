@@ -232,6 +232,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             existing_contact.email = l_email
                         if l_arn != "absent" and l_arn:
                             existing_contact.arn = l_arn
+                            if image_bytes and not existing_contact.utr_image_url:
+                                from services.image_host import upload_utr_image
+                                existing_contact.utr_image_url = await upload_utr_image(image_bytes)
                         db.add(existing_contact)
                     elif existing_bulk:
                         print(f"   [Row {idx+1}] Updating existing bulk Contact ID {existing_bulk.id}")
@@ -241,9 +244,16 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             existing_bulk.email = l_email
                         if l_arn != "absent" and l_arn:
                             existing_bulk.arn = l_arn
+                            if image_bytes and not existing_bulk.utr_image_url:
+                                from services.image_host import upload_utr_image
+                                existing_bulk.utr_image_url = await upload_utr_image(image_bytes)
                         existing_bulk.status = "pending"
                         db.add(existing_bulk)
                     else:
+                        row_utr_url = None
+                        if image_bytes and l_arn != "absent" and l_arn:
+                            from services.image_host import upload_utr_image
+                            row_utr_url = await upload_utr_image(image_bytes)
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -254,6 +264,7 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             "mobile": l_mobile if l_mobile != "absent" else None,
                             "email": l_email if l_email != "absent" else None,
                             "arn": l_arn if l_arn != "absent" else None,
+                            "utr_image_url": row_utr_url,
                             "confidence": extracted.get('confidence', 0.5),
                             "lead_score": extracted.get('lead_score', 'Cold'),
                             "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[bulk image screenshot]"
@@ -356,7 +367,13 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                 print(f"⏭️ Skipping - This contact already exists in session {msg.session_id}")
                 return
             
-            # 6. ALWAYS CREATE A NEW LEAD for each message with valid data
+            # 6. Upload UTR screenshot ONLY when an image produced a valid UTR / ARN
+            utr_image_url = None
+            if image_bytes and arn and arn != "absent":
+                from services.image_host import upload_utr_image
+                utr_image_url = await upload_utr_image(image_bytes)
+
+            # ALWAYS CREATE A NEW LEAD for each message with valid data
             # Even if same sender, each message represents a potential different person
             contact_data = {
                 "user_id": session.user_id,
@@ -367,6 +384,7 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                 "mobile": mobile if mobile != "absent" else None,
                 "email": email if email != "absent" else None,
                 "arn": arn if arn != "absent" else None,
+                "utr_image_url": utr_image_url,
                 "company": extracted.get('company', None) if extracted.get('company') != 'absent' else None,
                 "confidence": extracted.get('confidence', 0.5),
                 "lead_score": extracted.get('lead_score', 'Cold'),
@@ -401,6 +419,7 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         "mobile": contact_data['mobile'],
                         "email": contact_data['email'],
                         "arn": contact_data['arn'],
+                        "utr_image_url": contact.utr_image_url,
                         "score": contact.lead_score,
                         "session": msg.session_id,
                         "action": "created",

@@ -1,5 +1,13 @@
 require("dotenv").config();
 const connectWhatsApp = require("./whatsapp");
+
+// Prevent transient Baileys internal errors (e.g. bad-request 400 in sendRetryRequest) from crashing the hub
+process.on('unhandledRejection', (reason) => {
+  console.error('⚠️ Unhandled Rejection (ignored to keep hub alive):', reason?.message || reason);
+});
+process.on('uncaughtException', (err) => {
+  console.error('⚠️ Uncaught Exception (ignored to keep hub alive):', err?.message || err);
+});
 const saveImage = require("./media");
 const { notifyBackend } = require("./webhook");
 const express = require('express');

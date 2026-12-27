@@ -42,6 +42,7 @@ class Contact(SQLModel, table=True):
     created_at: datetime = Field(default_factory=datetime.utcnow)
     lead_score: Optional[str] = None  # Hot, Warm, Cold
     arn: Optional[str] = Field(default=None, index=True)
+    utr_image_url: Optional[str] = Field(default=None, nullable=True)
 
     # Excel Matched Fields
     creation_date_time: Optional[str] = Field(default=None, nullable=True)
@@ -102,6 +103,7 @@ class BulkContact(SQLModel, table=True):
     mobile: Optional[str] = Field(default=None, index=True)
     email: Optional[str] = Field(default=None, index=True)
     arn: Optional[str] = Field(default=None, index=True)
+    utr_image_url: Optional[str] = Field(default=None, nullable=True)
     confidence: float = 0.0
     lead_score: Optional[str] = None
     source_message: Optional[str] = None

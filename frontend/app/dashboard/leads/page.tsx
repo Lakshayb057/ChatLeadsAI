@@ -16,6 +16,7 @@ interface Lead {
   mobile: string;
   email: string;
   arn?: string | null;
+  utr_image_url?: string | null;
   company: string;
   lead_score: string;
   confidence: number;
@@ -77,7 +78,6 @@ export default function LeadsPage() {
   const [error, setError] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
   const [filterSession, setFilterSession] = useState('');
-  const [filterScore, setFilterScore] = useState('');
   const [filterCompany, setFilterCompany] = useState('');
   const [filterExcelSync, setFilterExcelSync] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -90,7 +90,6 @@ export default function LeadsPage() {
   // Selective wipe states
   const [wipeSession, setWipeSession] = useState('');
   const [wipeCompany, setWipeCompany] = useState('');
-  const [wipeScore, setWipeScore] = useState('');
 
   // Excel Upload States
   const [showUploadModal, setShowUploadModal] = useState(false);
@@ -148,7 +147,6 @@ export default function LeadsPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editCompany, setEditCompany] = useState('');
   const [editArn, setEditArn] = useState('');
-  const [editLeadScore, setEditLeadScore] = useState('');
 
   const startEditing = (lead: Lead) => {
     setEditLead(lead);
@@ -157,7 +155,6 @@ export default function LeadsPage() {
     setEditEmail(lead.email || '');
     setEditCompany(lead.company || '');
     setEditArn(lead.arn || '');
-    setEditLeadScore(lead.lead_score || 'Cold');
   };
 
   const handleSaveEdit = async () => {
@@ -178,7 +175,6 @@ export default function LeadsPage() {
           mobile: editMobile,
           email: editEmail,
           company: editCompany,
-          lead_score: editLeadScore,
           arn: editArn
         })
       });
@@ -218,7 +214,6 @@ export default function LeadsPage() {
       const params = new URLSearchParams();
       if (searchTerm) params.append('query', searchTerm);
       if (filterSession) params.append('session_id', filterSession);
-      if (filterScore) params.append('score', filterScore);
       if (filterExcelSync === 'synced') {
         params.append('excel_updated', 'true');
       } else if (filterExcelSync === 'not_synced') {
@@ -256,7 +251,6 @@ export default function LeadsPage() {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const params = new URLSearchParams();
     if (searchTerm) params.append('query', searchTerm);
-    if (filterScore) params.append('score', filterScore);
     selectedExportSessions.forEach(s => params.append('session_ids', s));
     if (token) params.append('token', token);
     window.location.href = `${apiUrl}/contacts/export?${params}`;
@@ -281,7 +275,6 @@ export default function LeadsPage() {
     if (isSuperAdmin) {
       if (wipeSession) params.append('session_id', wipeSession);
       if (wipeCompany) params.append('company', wipeCompany);
-      if (wipeScore) params.append('score', wipeScore);
     }
     
     await fetch(`${apiUrl}/contacts/all?${params}`, { method: 'DELETE', headers });
@@ -291,7 +284,7 @@ export default function LeadsPage() {
   useEffect(() => {
     setCurrentPage(1);
     fetchLeads();
-  }, [searchTerm, filterSession, filterScore, filterCompany, filterExcelSync]);
+  }, [searchTerm, filterSession, filterCompany, filterExcelSync]);
   useEffect(() => { fetchSessions(); }, []);
   useEffect(() => { if (lastMessage?.event === 'lead_updated') fetchLeads(); }, [lastMessage]);
 
@@ -335,9 +328,6 @@ export default function LeadsPage() {
   };
 
   // Stats for superadmin
-  const hotCount = leads.filter(l => l.lead_score === 'Hot').length;
-  const warmCount = leads.filter(l => l.lead_score === 'Warm').length;
-  const coldCount = leads.filter(l => l.lead_score === 'Cold').length;
   const companyCount = new Set(leads.map(l => l.owner_company).filter(Boolean)).size;
 
   return (
@@ -414,21 +404,6 @@ export default function LeadsPage() {
                     className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
                     placeholder="e.g. ARN123456"
                   />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Lead Score</label>
-                <div className="relative">
-                  <select 
-                    value={editLeadScore} 
-                    onChange={e => setEditLeadScore(e.target.value)}
-                    className="hover:border-[var(--border-bright)] transition-colors text-xs md:text-sm w-full"
-                    style={{ ...selectStyle, paddingLeft: '1rem', paddingRight: '2rem' }}>
-                    <option value="Hot">🔥 Hot</option>
-                    <option value="Warm">⚡ Warm</option>
-                    <option value="Cold">❄️ Cold</option>
-                  </select>
                 </div>
               </div>
             </div>
@@ -530,21 +505,6 @@ export default function LeadsPage() {
                     </select>
                   </div>
                 </div>
-
-                <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Lead Score</label>
-                  <div className="relative">
-                    <Filter size={14} className="absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
-                    <select value={wipeScore} onChange={e => setWipeScore(e.target.value)}
-                      className="hover:border-[var(--border-bright)] transition-colors text-xs"
-                      style={{ ...selectStyle, paddingLeft: '2rem', paddingRight: '1rem', minHeight: '40px' }}>
-                      <option value="">All Scores (Wipe across all)</option>
-                      <option value="Hot">🔥 Hot Only</option>
-                      <option value="Warm">⚡ Warm Only</option>
-                      <option value="Cold">❄️ Cold Only</option>
-                    </select>
-                  </div>
-                </div>
               </div>
             )}
 
@@ -557,7 +517,7 @@ export default function LeadsPage() {
               <button onClick={confirmDeleteAll}
                 className="flex-1 py-4 rounded-2xl font-black text-xs uppercase tracking-widest text-white hover:scale-105 active:scale-95 transition-all"
                 style={{ background: 'linear-gradient(135deg, #dc2626, #991b1b)', boxShadow: '0 4px 20px rgba(220,38,38,0.25)' }}>
-                {wipeSession || wipeCompany || wipeScore ? 'Wipe Selected' : 'Wipe Everything'}
+                {wipeSession || wipeCompany ? 'Wipe Selected' : 'Wipe Everything'}
               </button>
             </div>
           </Modal>
@@ -800,20 +760,9 @@ export default function LeadsPage() {
       {/* ── Page Header ── */}
       <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
         <div>
-          <div className="flex items-center gap-3 mb-2 md:mb-3">
-            <div className="w-8 h-8 md:w-10 md:h-10 rounded-lg md:rounded-xl flex items-center justify-center"
-              style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-bright)' }}>
-              <Zap size={16} className="md:w-5 md:h-5 text-[var(--purple-mid)]" />
-            </div>
-            <p className="text-[10px] md:text-xs font-black uppercase tracking-[0.3em] text-[var(--purple-mid)]">Neural Storage</p>
-          </div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)] mb-1 md:mb-2">
+          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
             {isSuperAdmin ? 'All Company' : 'Identity'} <span className="gradient-text">Leads</span>
           </h1>
-          <p className="text-xs md:text-sm font-bold flex flex-wrap items-center gap-2" style={{ color: 'var(--text-secondary)' }}>
-            <ShieldCheck size={14} className="text-emerald-600" />
-            {isSuperAdmin ? `${companyCount} Companies • ` : ''}Secured Storage • {leads.length} Entities
-          </p>
         </div>
         <div className="flex gap-2 md:gap-3 w-full md:w-auto mt-2 md:mt-0">
           {isSuperAdmin && (
@@ -823,7 +772,6 @@ export default function LeadsPage() {
               onClick={() => {
                 setWipeSession(filterSession);
                 setWipeCompany(filterCompany);
-                setWipeScore(filterScore);
                 setShowDeleteAll(true);
               }}
               className="flex-1 md:flex-none px-4 md:px-6 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest flex justify-center items-center gap-2 transition-all group"
@@ -863,12 +811,10 @@ export default function LeadsPage() {
           initial={{ opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
-          className="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4"
+          className="grid grid-cols-2 gap-3 md:gap-4"
         >
           {[
             { label: 'Total Leads', value: leads.length, color: 'var(--purple-mid)', bg: 'var(--bg-hover)' },
-            { label: 'Hot Leads', value: hotCount, color: '#f59e0b', bg: 'rgba(245,158,11,0.06)' },
-            { label: 'Warm Leads', value: warmCount, color: '#2563eb', bg: 'rgba(37,99,235,0.06)' },
             { label: 'Companies', value: companyCount, color: '#10b981', bg: 'rgba(16,185,129,0.06)' },
           ].map((stat, i) => (
             <motion.div 
@@ -914,19 +860,6 @@ export default function LeadsPage() {
                   {s.session_id.replace(/_/g, ' ')}{s.owner_company ? ` — ${s.owner_company}` : ''}
                 </option>
               ))}
-            </select>
-          </div>
-
-          {/* Lead score filter */}
-          <div className="relative flex-1 min-w-0 sm:min-w-[130px]">
-            <Filter size={14} className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 pointer-events-none w-3 h-3 md:w-[14px] md:h-[14px]" style={{ color: 'var(--text-ghost)' }} />
-            <select value={filterScore} onChange={e => setFilterScore(e.target.value)}
-              className="hover:border-[var(--border-bright)] transition-colors text-xs md:text-sm"
-              style={{ ...selectStyle, paddingLeft: '2rem', paddingRight: '1rem', height: '100%', minHeight: '44px' }}>
-              <option value="">All Scores</option>
-              <option value="Hot">🔥 Hot Only</option>
-              <option value="Warm">⚡ Warm Only</option>
-              <option value="Cold">❄️ Cold Only</option>
             </select>
           </div>
 
@@ -1134,8 +1067,6 @@ const Modal = ({ children }: { children: React.ReactNode }) => (
 function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
   lead: Lead; index: number; isSuperAdmin: boolean; onDelete: () => void; onEdit: () => void;
 }) {
-  const isHot = lead.lead_score === 'Hot';
-  const isWarm = lead.lead_score === 'Warm';
   const [showExcelDetails, setShowExcelDetails] = useState(false);
 
   // Add remarks state & handler
@@ -1179,12 +1110,7 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
     }
   };
 
-  const accentColor = isHot ? '#f59e0b' : isWarm ? '#2563eb' : '#6b7280';
-  const accentBg = isHot
-    ? 'linear-gradient(135deg, rgba(245,158,11,0.12), rgba(239,68,68,0.08))'
-    : isWarm
-    ? 'linear-gradient(135deg, rgba(37,99,235,0.1), rgba(37,99,235,0.05))'
-    : 'var(--bg-hover)';
+  const accentBg = 'linear-gradient(135deg, rgba(37,99,235,0.1), rgba(37,99,235,0.05))';
 
   return (
     <motion.div 
@@ -1220,24 +1146,13 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
       )}
 
       <div className="p-5 md:p-8 relative">
-        {/* Score glow accent */}
-        <div className="absolute top-0 right-0 w-32 h-32 md:w-56 md:h-56 rounded-full opacity-[0.07] pointer-events-none"
-          style={{ background: `radial-gradient(circle, ${accentColor}, transparent)` }} />
-
-        {/* Score badge */}
-        <div className={`absolute top-${isSuperAdmin && lead.owner_company ? '4' : '4'} md:top-${isSuperAdmin && lead.owner_company ? '6' : '6'} right-4 md:right-6 px-2 md:px-3 py-1 md:py-1.5 rounded-lg md:rounded-xl text-[9px] md:text-[10px] font-black uppercase tracking-widest ${
-          isHot ? 'badge-hot' : isWarm ? 'badge-warm' : 'badge-cold'
-        }`}>
-          {isHot ? '🔥' : isWarm ? '⚡' : '❄️'} {lead.lead_score}
-        </div>
-
         <div className="flex flex-col lg:flex-row gap-5 md:gap-8 items-start lg:items-center">
 
           {/* Avatar + Name + Company */}
-          <div className="flex items-center gap-4 md:gap-5 w-full lg:w-auto mt-6 lg:mt-0">
+          <div className="flex items-center gap-4 md:gap-5 w-full lg:w-auto mt-2 lg:mt-0">
             <div className="w-12 h-12 md:w-16 md:h-16 rounded-xl md:rounded-2xl flex items-center justify-center text-white shrink-0 relative overflow-hidden"
-              style={{ background: accentBg, border: `1px solid ${isHot ? 'rgba(245,158,11,0.3)' : isWarm ? 'var(--border-bright)' : 'var(--border-glow)'}` }}>
-              <User size={20} className={`md:w-[28px] md:h-[28px] ${isHot ? 'text-yellow-500' : isWarm ? 'text-[var(--purple-mid)]' : 'text-[var(--text-ghost)]'}`} />
+              style={{ background: accentBg, border: '1px solid var(--border-bright)' }}>
+              <User size={20} className="md:w-[28px] md:h-[28px] text-[var(--purple-mid)]" />
             </div>
             <div className="min-w-0">
               <h3 className="text-lg md:text-xl font-black text-[var(--text-primary)] tracking-tight truncate">
@@ -1287,8 +1202,18 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                   <Hash size={12} className="md:w-3.5 md:h-3.5" />
                 </div>
-                <span className="text-xs md:text-sm font-black truncate flex items-center gap-1.5" style={{ color: 'var(--purple-mid)' }}>
+                <span className="text-xs md:text-sm font-black truncate flex items-center gap-1.5 flex-wrap" style={{ color: 'var(--purple-mid)' }}>
                   ARN: {lead.arn}
+                  {lead.utr_image_url && (
+                    <a
+                      href={lead.utr_image_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-[9px] font-black uppercase tracking-wider bg-blue-500/10 text-[#2563eb] px-2 py-0.5 rounded-full border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+                    >
+                      View UTR Image
+                    </a>
+                  )}
                   {lead.excel_updated && (
                     <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded-full border border-emerald-500/20">
                       Excel Synced
