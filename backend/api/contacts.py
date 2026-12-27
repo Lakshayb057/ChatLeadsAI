@@ -57,6 +57,8 @@ class ContactUpdate(BaseModel):
     company: Optional[str] = None
     lead_score: Optional[str] = None
     arn: Optional[str] = None
+    payment_status: Optional[str] = None
+    application_status: Optional[str] = None
     excel_updated: Optional[bool] = None
 
     # Excel Matched Fields
@@ -159,17 +161,20 @@ def get_contacts(
     users = db.exec(select(User)).all()
     user_map = {u.id: u for u in users}
     
-    # Enrich each contact with owner's company info
+    is_admin = current_user.role == "superadmin"
+    # Enrich each contact with owner's company info and enforce field-level permissions
     result = []
     for c in contacts:
         owner = user_map.get(c.user_id)
         item = {
             "id": c.id,
-            "extracted_name": c.extracted_name,
-            "mobile": c.mobile,
-            "email": c.email,
-            "arn": c.arn,
+            "extracted_name": c.extracted_name if (is_admin or current_user.allow_name) else None,
+            "mobile": c.mobile if (is_admin or current_user.allow_mobile) else None,
+            "email": c.email if (is_admin or current_user.allow_email) else None,
+            "arn": c.arn if (is_admin or current_user.allow_arn) else None,
             "utr_image_url": c.utr_image_url,
+            "payment_status": c.payment_status,
+            "application_status": c.application_status,
             "company": c.company,
             "lead_score": c.lead_score,
             "confidence": c.confidence,
@@ -300,6 +305,8 @@ async def export_contacts(
             "Email": c.email if c.email != 'absent' else '',
             "Application Reference Number (ARN)": c.arn if c.arn and c.arn != 'absent' else '',
             "UTR Image URL": c.utr_image_url or '',
+            "Payment Status": c.payment_status or '',
+            "Application Status": c.application_status or '',
             "Confidence": f"{c.confidence * 100:.1f}%",
             "Source Type": c.source_type,
             "Source Message": c.source_message[:200] + "..." if len(c.source_message or '') > 200 else c.source_message,
@@ -768,6 +775,8 @@ async def export_matched_contacts(
         data.append({
             "ARN Ref": c.arn or "",
             "UTR Image URL": c.utr_image_url or "",
+            "Payment Status": c.payment_status or "",
+            "Application Status": c.application_status or "",
             "Name": c.extracted_name or "",
             "Mobile": c.mobile or "",
             "Email": c.email or "",
@@ -847,6 +856,8 @@ async def get_bulk_contacts(
     limit: Optional[int] = Query(None, ge=1),
     offset: int = Query(0, ge=0)
 ):
+    if current_user.role != "superadmin" and not current_user.allow_bulk:
+        raise HTTPException(status_code=403, detail="Forbidden: Bulk Data access not enabled for your company")
     statement = select(BulkContact).order_by(BulkContact.created_at.desc())
     if current_user.role != "superadmin":
         statement = statement.where(BulkContact.user_id == current_user.id)
@@ -884,6 +895,8 @@ async def get_bulk_contacts(
             "email": bc.email,
             "arn": bc.arn,
             "utr_image_url": bc.utr_image_url,
+            "payment_status": bc.payment_status,
+            "application_status": bc.application_status,
             "confidence": bc.confidence,
             "lead_score": bc.lead_score,
             "source_message": bc.source_message,
@@ -900,6 +913,8 @@ async def approve_bulk_contact(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user)
 ):
+    if current_user.role != "superadmin" and not current_user.allow_bulk:
+        raise HTTPException(status_code=403, detail="Forbidden: Bulk Data access not enabled for your company")
     bc = db.get(BulkContact, bulk_id)
     if not bc:
         raise HTTPException(status_code=404, detail="Bulk contact not found")
@@ -941,6 +956,8 @@ async def approve_bulk_contact(
         "email": bc.email,
         "arn": bc.arn,
         "utr_image_url": bc.utr_image_url,
+        "payment_status": bc.payment_status,
+        "application_status": bc.application_status,
         "confidence": bc.confidence,
         "lead_score": bc.lead_score or "Cold",
         "source_message": bc.source_message or "[approved from bulk]",
@@ -991,6 +1008,8 @@ async def approve_multiple_bulk_contacts(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user)
 ):
+    if current_user.role != "superadmin" and not current_user.allow_bulk:
+        raise HTTPException(status_code=403, detail="Forbidden: Bulk Data access not enabled for your company")
     approved_count = 0
     sessions_to_notify = set()
     
@@ -1046,6 +1065,8 @@ async def approve_multiple_bulk_contacts(
             "email": bc.email,
             "arn": bc.arn,
             "utr_image_url": bc.utr_image_url,
+            "payment_status": bc.payment_status,
+            "application_status": bc.application_status,
             "confidence": bc.confidence,
             "lead_score": bc.lead_score or "Cold",
             "source_message": bc.source_message or "[approved from bulk]",
@@ -1095,6 +1116,8 @@ async def delete_bulk_contact(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user)
 ):
+    if current_user.role != "superadmin" and not current_user.allow_bulk:
+        raise HTTPException(status_code=403, detail="Forbidden: Bulk Data access not enabled for your company")
     bc = db.get(BulkContact, bulk_id)
     if not bc:
         raise HTTPException(status_code=404, detail="Bulk contact not found")

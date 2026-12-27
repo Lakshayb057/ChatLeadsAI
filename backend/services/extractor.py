@@ -78,6 +78,10 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
         - You MUST extract the full alphanumeric string from the first column as the "arn". Do NOT set it to "absent" if it is present.
         - If found, extract the full numeric/alphanumeric ARN/UTR. If not found, return "absent".
         
+        RULES FOR PAYMENT & APPLICATION STATUS EXTRACTION:
+        - Carefully scan any text in the image or message for **Payment / Transaction Status** (e.g., "Paid", "Payment Successful", "Transaction Successful", "Success", "Completed", "Pending", "Processing", "Failed", "Declined", "Refunded") and normalize to a short clear label (e.g., "Paid", "Success", "Pending", "Failed") or "absent" if not mentioned.
+        - Carefully scan any text in the image or message for **Application Status** (e.g., "Approved", "Submitted", "In Progress", "Under Review", "Pending", "Verified", "Completed", "Rejected", "Declined") and normalize to a short clear label or "absent" if not mentioned.
+
         RULES FOR NAME EXTRACTION:
         - The name MUST be a real person's name or a business owner's name.
         - NEVER extract generic terms, group references, system labels, or irrelevant names. Examples of irrelevant terms to reject as names:
@@ -99,6 +103,8 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
            - mobile: The extracted phone number or "absent".
            - email: The extracted email or "absent".
            - arn: The extracted Application Reference Number (ARN) / UTR or "absent".
+           - payment_status: The extracted payment/transaction status (e.g. "Paid", "Success", "Pending", "Failed") or "absent".
+           - application_status: The extracted application status (e.g. "Approved", "Submitted", "Pending", "Rejected") or "absent".
         3. confidence: 0.0 to 1.0 (overall confidence of extraction).
         
         CRITICAL RULES:
@@ -114,7 +120,9 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
                     "name": "string or \"absent\"",
                     "mobile": "string or \"absent\"",
                     "email": "string or \"absent\"",
-                    "arn": "string or \"absent\""
+                    "arn": "string or \"absent\"",
+                    "payment_status": "string or \"absent\"",
+                    "application_status": "string or \"absent\""
                 }}
             ],
             "confidence": 0.0 to 1.0
@@ -264,7 +272,9 @@ class ExtractorService:
                         'name': result.get('name', 'absent'),
                         'mobile': result.get('mobile', 'absent'),
                         'email': result.get('email', 'absent'),
-                        'arn': result.get('arn', 'absent')
+                        'arn': result.get('arn', 'absent'),
+                        'payment_status': result.get('payment_status', 'absent'),
+                        'application_status': result.get('application_status', 'absent')
                     }]
                 
                 # Make sure is_excel_screenshot is a Boolean
@@ -280,6 +290,8 @@ class ExtractorService:
                     l_mobile = lead.get('mobile', 'absent')
                     l_email = lead.get('email', 'absent')
                     l_arn = lead.get('arn', 'absent')
+                    l_payment_status = str(lead.get('payment_status') or 'absent').strip() or 'absent'
+                    l_application_status = str(lead.get('application_status') or 'absent').strip() or 'absent'
                     
                     # Sanitize ARN
                     if l_arn != 'absent' and l_arn:
@@ -320,7 +332,9 @@ class ExtractorService:
                         'name': l_name,
                         'mobile': l_mobile,
                         'email': l_email,
-                        'arn': l_arn
+                        'arn': l_arn,
+                        'payment_status': l_payment_status,
+                        'application_status': l_application_status
                     })
                 
                 result['leads'] = cleaned_leads
@@ -332,6 +346,8 @@ class ExtractorService:
                     result['mobile'] = first['mobile']
                     result['email'] = first['email']
                     result['arn'] = first['arn']
+                    result['payment_status'] = first['payment_status']
+                    result['application_status'] = first['application_status']
                 else:
                     result['name'] = 'absent'
                     result['mobile'] = 'absent'

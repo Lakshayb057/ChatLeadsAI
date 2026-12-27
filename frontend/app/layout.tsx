@@ -1,5 +1,6 @@
 import './globals.css';
 import { Inter, Outfit } from 'next/font/google';
+import SecurityGuard from './components/SecurityGuard';
 
 const inter = Inter({ subsets: ['latin'], variable: '--font-inter' });
 const outfit = Outfit({ subsets: ['latin'], variable: '--font-outfit' });
@@ -17,6 +18,7 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${inter.variable} ${outfit.variable}`}>
       <body className={`${inter.className} bg-[var(--bg-void)] text-[var(--text-primary)] antialiased`}>
+        <SecurityGuard />
         {children}
       </body>
     </html>

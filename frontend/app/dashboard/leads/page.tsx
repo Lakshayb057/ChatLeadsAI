@@ -18,6 +18,8 @@ interface Lead {
   email: string;
   arn?: string | null;
   utr_image_url?: string | null;
+  payment_status?: string | null;
+  application_status?: string | null;
   company: string;
   lead_score: string;
   confidence: number;
@@ -148,6 +150,8 @@ export default function LeadsPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editCompany, setEditCompany] = useState('');
   const [editArn, setEditArn] = useState('');
+  const [editPaymentStatus, setEditPaymentStatus] = useState('');
+  const [editApplicationStatus, setEditApplicationStatus] = useState('');
 
   const startEditing = (lead: Lead) => {
     setEditLead(lead);
@@ -156,6 +160,8 @@ export default function LeadsPage() {
     setEditEmail(lead.email || '');
     setEditCompany(lead.company || '');
     setEditArn(lead.arn || '');
+    setEditPaymentStatus(lead.payment_status || '');
+    setEditApplicationStatus(lead.application_status || '');
   };
 
   const handleSaveEdit = async () => {
@@ -176,7 +182,9 @@ export default function LeadsPage() {
           mobile: editMobile,
           email: editEmail,
           company: editCompany,
-          arn: editArn
+          arn: editArn,
+          payment_status: editPaymentStatus || null,
+          application_status: editApplicationStatus || null
         })
       });
 
@@ -404,6 +412,29 @@ export default function LeadsPage() {
                     onChange={e => setEditArn(e.target.value)}
                     className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
                     placeholder="e.g. ARN123456"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 md:gap-4">
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Payment Status</label>
+                  <input 
+                    type="text" 
+                    value={editPaymentStatus} 
+                    onChange={e => setEditPaymentStatus(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="e.g. Paid, Pending, Failed"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Application Status</label>
+                  <input 
+                    type="text" 
+                    value={editApplicationStatus} 
+                    onChange={e => setEditApplicationStatus(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="e.g. Approved, Pending, Rejected"
                   />
                 </div>
               </div>
@@ -1157,14 +1188,36 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
                 {lead.mobile || 'Unknown Frequency'}
               </span>
             </div>
-            {lead.arn && (
+            {(lead.arn || lead.payment_status || lead.application_status) && (
               <div className="flex items-center gap-2 md:gap-3">
                 <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                   <Hash size={12} className="md:w-3.5 md:h-3.5" />
                 </div>
                 <span className="text-xs md:text-sm font-black truncate flex items-center gap-1.5 flex-wrap" style={{ color: 'var(--purple-mid)' }}>
-                  ARN: {lead.arn}
+                  {lead.arn && <>ARN: {lead.arn}</>}
+                  {lead.payment_status && (
+                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                      /paid|success|complete/i.test(lead.payment_status)
+                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
+                        : /fail|declin|reject/i.test(lead.payment_status)
+                        ? 'bg-red-500/10 text-red-600 border-red-500/20'
+                        : 'bg-amber-500/10 text-amber-600 border-amber-500/20'
+                    }`}>
+                      Pay: {lead.payment_status}
+                    </span>
+                  )}
+                  {lead.application_status && (
+                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
+                      /approv|verif|complete|success/i.test(lead.application_status)
+                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
+                        : /reject|declin|fail/i.test(lead.application_status)
+                        ? 'bg-red-500/10 text-red-600 border-red-500/20'
+                        : 'bg-blue-500/10 text-[#2563eb] border-blue-500/20'
+                    }`}>
+                      App: {lead.application_status}
+                    </span>
+                  )}
                   {lead.utr_image_url && (
                     <a
                       href={lead.utr_image_url}

@@ -107,8 +107,24 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       setDisplayName(storedName || 'User');
       setCompanyName(storedCompany || 'Client Company');
       setAllowBulk(storedAllowBulk);
+
+      // Strict frontend RBAC route guards
+      if (storedRole !== 'superadmin') {
+        if (pathname.startsWith('/dashboard/users')) {
+          router.replace('/dashboard');
+          return;
+        }
+        if (!storedAllowBulk && pathname.startsWith('/dashboard/bulk-data')) {
+          router.replace('/dashboard');
+          return;
+        }
+        if (pathname.startsWith('/dashboard/settings') && searchParams.get('tab') !== 'agents') {
+          router.replace('/dashboard/settings?tab=agents');
+          return;
+        }
+      }
     }
-  }, [router]);
+  }, [router, pathname, searchParams]);
 
   const navItems = [
     { href: '/dashboard', label: 'Overview', icon: <LayoutDashboard size={20} /> },
@@ -141,7 +157,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     router.push(isAdmin ? '/admin' : '/');
   };
 
-  const SidebarContent = ({ expanded }: { expanded: boolean }) => (
+  const SidebarContent = ({ expanded, isMobile = false }: { expanded: boolean; isMobile?: boolean }) => (
     <div className="flex flex-col h-full">
       {/* Logo */}
       <div className={`flex items-center ${expanded ? 'gap-3 px-2' : 'justify-center px-0'} mb-10`}>
@@ -156,7 +172,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 space-y-1.5 overflow-y-auto custom-scrollbar pr-0.5">
+      <nav className="flex-1 space-y-1.5">
         {navItems.map((item) => (
           <div key={item.href}>
             <NavItem
@@ -172,19 +188,16 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           </div>
         ))}
 
-        {/* Settings Dropdown */}
-        <div>
+        {/* Settings Flyout (Desktop) / Accordion (Mobile) */}
+        <div
+          className="relative"
+          onMouseEnter={() => { if (!isMobile) setSettingsOpen(true); }}
+          onMouseLeave={() => { if (!isMobile) setSettingsOpen(false); }}
+        >
           <button
             type="button"
             title={!expanded ? 'Settings' : undefined}
-            onClick={() => {
-              if (!expanded) {
-                router.push(`/dashboard/settings?tab=${role === 'superadmin' ? 'ai' : 'agents'}`);
-                setMobileOpen(false);
-              } else {
-                setSettingsOpen((v) => !v);
-              }
-            }}
+            onClick={() => setSettingsOpen((v) => !v)}
             className={`w-full flex items-center ${expanded ? 'gap-4 px-5' : 'justify-center px-0'} py-4 rounded-2xl transition-all duration-200 font-bold text-sm text-[#020617] hover:bg-blue-500/5 ${
               pathname.startsWith('/dashboard/settings') ? 'shadow-sm' : ''
             }`}
@@ -200,13 +213,51 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               <>
                 <span className="tracking-tight whitespace-nowrap text-[#020617]">Settings</span>
                 <span className="ml-auto text-[#020617] opacity-70">
-                  {settingsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {isMobile ? (settingsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />) : <ChevronRight size={14} />}
                 </span>
               </>
             )}
           </button>
 
-          {expanded && settingsOpen && (
+          {/* Desktop: Floating Flyout outside the sidebar */}
+          {!isMobile && settingsOpen && (
+            <div className="absolute left-full top-0 pl-2 z-50">
+              <div
+                className="w-56 rounded-2xl p-2 shadow-2xl space-y-1 border"
+                style={{
+                  background: '#ffffff',
+                  borderColor: 'rgba(37,99,235,0.2)',
+                  boxShadow: '0 20px 45px rgba(15, 23, 42, 0.14)',
+                }}
+              >
+                {settingsSubItems.map((sub) => {
+                  const subActive = pathname.startsWith('/dashboard/settings') &&
+                    (currentSettingsTab === sub.id || (!searchParams.get('tab') && sub.id === (role === 'superadmin' ? 'ai' : 'agents')));
+                  return (
+                    <a
+                      key={sub.id}
+                      href={`/dashboard/settings?tab=${sub.id}`}
+                      onClick={() => setSettingsOpen(false)}
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                        subActive
+                          ? 'text-[#2563eb]'
+                          : 'text-[#020617] hover:bg-blue-500/5'
+                      }`}
+                      style={subActive ? {
+                        background: 'linear-gradient(135deg, rgba(91,33,182,0.12) 0%, rgba(37,99,235,0.1) 55%, rgba(0,212,255,0.14) 100%)',
+                      } : undefined}
+                    >
+                      <span className="shrink-0">{sub.icon}</span>
+                      <span className="whitespace-nowrap">{sub.label}</span>
+                    </a>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Mobile: Inline Accordion */}
+          {isMobile && expanded && settingsOpen && (
             <div className="mt-1 ml-4 pl-3 space-y-1 border-l" style={{ borderColor: 'rgba(37,99,235,0.2)' }}>
               {settingsSubItems.map((sub) => {
                 const subActive = pathname.startsWith('/dashboard/settings') &&
@@ -312,7 +363,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
               onClick={() => setMobileOpen(false)}>
               <X size={18} />
             </button>
-            <SidebarContent expanded={true} />
+            <SidebarContent expanded={true} isMobile={true} />
           </aside>
         </div>
       )}

@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from database import get_session, engine
+from core.auth import get_current_user
 from sqlmodel import Session, select
 from models import Contact, WhatsAppSession, BulkContact, User
 from services.extractor import extractor, auto_correct_arn_ocr
@@ -235,6 +236,12 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             if image_bytes and not existing_contact.utr_image_url:
                                 from services.image_host import upload_utr_image
                                 existing_contact.utr_image_url = await upload_utr_image(image_bytes)
+                        l_pay = lead_item.get("payment_status", "absent")
+                        l_app = lead_item.get("application_status", "absent")
+                        if l_pay != "absent" and l_pay:
+                            existing_contact.payment_status = l_pay
+                        if l_app != "absent" and l_app:
+                            existing_contact.application_status = l_app
                         db.add(existing_contact)
                     elif existing_bulk:
                         print(f"   [Row {idx+1}] Updating existing bulk Contact ID {existing_bulk.id}")
@@ -247,6 +254,12 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             if image_bytes and not existing_bulk.utr_image_url:
                                 from services.image_host import upload_utr_image
                                 existing_bulk.utr_image_url = await upload_utr_image(image_bytes)
+                        l_pay = lead_item.get("payment_status", "absent")
+                        l_app = lead_item.get("application_status", "absent")
+                        if l_pay != "absent" and l_pay:
+                            existing_bulk.payment_status = l_pay
+                        if l_app != "absent" and l_app:
+                            existing_bulk.application_status = l_app
                         existing_bulk.status = "pending"
                         db.add(existing_bulk)
                     else:
@@ -254,6 +267,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         if image_bytes and l_arn != "absent" and l_arn:
                             from services.image_host import upload_utr_image
                             row_utr_url = await upload_utr_image(image_bytes)
+                        l_pay = lead_item.get("payment_status", "absent")
+                        l_app = lead_item.get("application_status", "absent")
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -265,6 +280,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             "email": l_email if l_email != "absent" else None,
                             "arn": l_arn if l_arn != "absent" else None,
                             "utr_image_url": row_utr_url,
+                            "payment_status": l_pay if l_pay != "absent" else None,
+                            "application_status": l_app if l_app != "absent" else None,
                             "confidence": extracted.get('confidence', 0.5),
                             "lead_score": extracted.get('lead_score', 'Cold'),
                             "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[bulk image screenshot]"
@@ -373,6 +390,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                 from services.image_host import upload_utr_image
                 utr_image_url = await upload_utr_image(image_bytes)
 
+            payment_status = extracted.get("payment_status", "absent")
+            application_status = extracted.get("application_status", "absent")
+
             # ALWAYS CREATE A NEW LEAD for each message with valid data
             # Even if same sender, each message represents a potential different person
             contact_data = {
@@ -385,6 +405,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                 "email": email if email != "absent" else None,
                 "arn": arn if arn != "absent" else None,
                 "utr_image_url": utr_image_url,
+                "payment_status": payment_status if payment_status != "absent" else None,
+                "application_status": application_status if application_status != "absent" else None,
                 "company": extracted.get('company', None) if extracted.get('company') != 'absent' else None,
                 "confidence": extracted.get('confidence', 0.5),
                 "lead_score": extracted.get('lead_score', 'Cold'),
@@ -420,6 +442,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         "email": contact_data['email'],
                         "arn": contact_data['arn'],
                         "utr_image_url": contact.utr_image_url,
+                        "payment_status": contact.payment_status,
+                        "application_status": contact.application_status,
                         "score": contact.lead_score,
                         "session": msg.session_id,
                         "action": "created",
@@ -470,10 +494,18 @@ async def handle_whatsapp_message(msg: WhatsAppMessage, background_tasks: Backgr
     return {"status": "accepted", "message": "Processing started"}
 
 
-# Optional: Endpoint to get all leads for debugging
 @router.get("/leads/{session_id}")
-async def get_session_leads(session_id: str, db: Session = Depends(get_session)):
-    """Debug endpoint to see all leads in a session"""
+async def get_session_leads(
+    session_id: str,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user),
+):
+    """Protected endpoint to see leads in a session (strictly scoped to owner or superadmin)."""
+    session = db.exec(select(WhatsAppSession).where(WhatsAppSession.session_id == session_id)).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if current_user.role != "superadmin" and session.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden: You do not own this session")
     leads = db.exec(select(Contact).where(Contact.session_id == session_id).order_by(Contact.created_at.desc())).all()
     
     return {

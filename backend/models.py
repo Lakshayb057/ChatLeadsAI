@@ -43,6 +43,8 @@ class Contact(SQLModel, table=True):
     lead_score: Optional[str] = None  # Hot, Warm, Cold
     arn: Optional[str] = Field(default=None, index=True)
     utr_image_url: Optional[str] = Field(default=None, nullable=True)
+    payment_status: Optional[str] = Field(default=None, nullable=True)
+    application_status: Optional[str] = Field(default=None, nullable=True)
 
     # Excel Matched Fields
     creation_date_time: Optional[str] = Field(default=None, nullable=True)
@@ -104,6 +106,8 @@ class BulkContact(SQLModel, table=True):
     email: Optional[str] = Field(default=None, index=True)
     arn: Optional[str] = Field(default=None, index=True)
     utr_image_url: Optional[str] = Field(default=None, nullable=True)
+    payment_status: Optional[str] = Field(default=None, nullable=True)
+    application_status: Optional[str] = Field(default=None, nullable=True)
     confidence: float = 0.0
     lead_score: Optional[str] = None
     source_message: Optional[str] = None

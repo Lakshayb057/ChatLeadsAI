@@ -36,24 +36,10 @@ class LoginRequest(BaseModel):
 
 @router.post("/register")
 def register(user_data: UserCreate, db: Session = Depends(get_session)):
-    db_user = db.query(User).filter(User.email == user_data.email).first()
-    if db_user:
-        raise HTTPException(status_code=400, detail="Email already registered")
-    
-    new_user = User(
-        email=user_data.email,
-        hashed_password=get_password_hash(user_data.password),
-        display_name=user_data.display_name or "User",
-        role="user",
-        company_name=user_data.company_name,
-        max_sessions=user_data.max_sessions or 5
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Public registration is disabled. Contact the Super Admin."
     )
-    db.add(new_user)
-    db.commit()
-    db.refresh(new_user)
-    
-    access_token = create_access_token(data={"sub": new_user.email})
-    return {"access_token": access_token, "token_type": "bearer"}
 
 def process_login(email: str, password: str, source: Optional[str], db: Session):
     user = authenticate_user(db, email, password)
@@ -68,20 +54,23 @@ def process_login(email: str, password: str, source: Optional[str], db: Session)
             headers={"WWW-Authenticate": "Bearer"},
         )
     
-    # Enforce Super Admin Source Restrictions
+    # Enforce Super Admin / Company Admin Source Restrictions
+    if not user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Account is disabled. Contact Super Admin."
+        )
     if user.role == "superadmin":
         if source != "console":
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="No superadmin exists!"
             )
-    else:
-        # Regular user trying to access Super Admin exclusive console flow
-        if source == "console":
-            raise HTTPException(
-                status_code=status.HTTP_403_FORBIDDEN,
-                detail="This console is restricted to Super Admins."
-            )
+    elif source == "console":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied. This portal is for Super Admin only."
+        )
             
     access_token = create_access_token(data={"sub": user.email})
     return {

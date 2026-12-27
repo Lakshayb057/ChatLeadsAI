@@ -111,8 +111,9 @@ def get_agents(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user)
 ):
-    # Retrieve all agents for all users to ensure they are globally visible.
     statement = select(Agent).order_by(Agent.lg_code)
+    if current_user.role != "superadmin":
+        statement = statement.where(Agent.user_id == current_user.id)
     return db.exec(statement).all()
 
 @router.delete("/{agent_id}")

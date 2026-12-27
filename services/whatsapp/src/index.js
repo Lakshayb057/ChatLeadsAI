@@ -234,7 +234,10 @@ app.listen(PORT, async () => {
 
   try {
     console.log("📂 Restoring session fleet from database...");
-    const response = await axios.get(`${BACKEND_URL}/sessions/`);
+    const headers = process.env.INTERNAL_API_SECRET
+      ? { "X-Internal-Secret": process.env.INTERNAL_API_SECRET }
+      : {};
+    const response = await axios.get(`${BACKEND_URL}/sessions/internal/fleet`, { headers });
     const dbSessions = response.data;
     
     if (dbSessions.length === 0) {

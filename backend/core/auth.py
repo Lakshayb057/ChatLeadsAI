@@ -1,5 +1,7 @@
 import os
 import bcrypt
+from argon2 import PasswordHasher
+from argon2.exceptions import VerifyMismatchError
 from datetime import datetime, timedelta
 from typing import Optional
 
@@ -19,22 +21,23 @@ ACCESS_TOKEN_EXPIRE_MINUTES = 60 * 24 * 7  # 1 week
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
+_argon2_hasher = PasswordHasher()
+
 def verify_password(plain_password: str, hashed_password: str) -> bool:
-    """Verify password using direct bcrypt (works on Python 3.14+)."""
+    """Verify password using Argon2id (with legacy bcrypt fallback)."""
     try:
+        if hashed_password.startswith("$argon2"):
+            return _argon2_hasher.verify(hashed_password, plain_password)
         return bcrypt.checkpw(
             plain_password.encode("utf-8"),
             hashed_password.encode("utf-8")
         )
-    except Exception:
+    except (VerifyMismatchError, Exception):
         return False
 
 def get_password_hash(password: str) -> str:
-    """Hash password using direct bcrypt (works on Python 3.14+)."""
-    return bcrypt.hashpw(
-        password.encode("utf-8"),
-        bcrypt.gensalt()
-    ).decode("utf-8")
+    """Hash password using Argon2id."""
+    return _argon2_hasher.hash(password)
 
 def create_access_token(data: dict, expires_delta: Optional[timedelta] = None):
     to_encode = data.copy()
@@ -53,6 +56,11 @@ def authenticate_user(db: Session, email: str, password: str):
         return False
     if not verify_password(password, user.hashed_password):
         return False
+    # Transparently upgrade legacy bcrypt hashes to Argon2id on login
+    if not user.hashed_password.startswith("$argon2"):
+        user.hashed_password = get_password_hash(password)
+        db.add(user)
+        db.commit()
     return user
 
 def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: Session = Depends(get_session)) -> User:
@@ -77,4 +85,6 @@ def get_current_user(token: Optional[str] = Depends(oauth2_scheme), db: Session 
     user = db.exec(select(User).where(User.email == email)).first()
     if user is None:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="User not found")
+    if not user.is_active:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Account is disabled")
     return user
