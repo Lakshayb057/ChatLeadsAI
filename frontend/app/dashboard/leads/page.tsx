@@ -1188,36 +1188,14 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
                 {lead.mobile || 'Unknown Frequency'}
               </span>
             </div>
-            {(lead.arn || lead.payment_status || lead.application_status) && (
+            {lead.arn && (
               <div className="flex items-center gap-2 md:gap-3">
                 <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                   <Hash size={12} className="md:w-3.5 md:h-3.5" />
                 </div>
                 <span className="text-xs md:text-sm font-black truncate flex items-center gap-1.5 flex-wrap" style={{ color: 'var(--purple-mid)' }}>
-                  {lead.arn && <>ARN: {lead.arn}</>}
-                  {lead.payment_status && (
-                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      /paid|success|complete/i.test(lead.payment_status)
-                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
-                        : /fail|declin|reject/i.test(lead.payment_status)
-                        ? 'bg-red-500/10 text-red-600 border-red-500/20'
-                        : 'bg-amber-500/10 text-amber-600 border-amber-500/20'
-                    }`}>
-                      Pay: {lead.payment_status}
-                    </span>
-                  )}
-                  {lead.application_status && (
-                    <span className={`text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-full border ${
-                      /approv|verif|complete|success/i.test(lead.application_status)
-                        ? 'bg-emerald-500/10 text-emerald-600 border-emerald-500/20'
-                        : /reject|declin|fail/i.test(lead.application_status)
-                        ? 'bg-red-500/10 text-red-600 border-red-500/20'
-                        : 'bg-blue-500/10 text-[#2563eb] border-blue-500/20'
-                    }`}>
-                      App: {lead.application_status}
-                    </span>
-                  )}
+                  ARN: {lead.arn}
                   {lead.utr_image_url && (
                     <a
                       href={lead.utr_image_url}
@@ -1233,6 +1211,28 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
                       Excel Synced
                     </span>
                   )}
+                </span>
+              </div>
+            )}
+            {lead.application_status && (
+              <div className="flex items-center gap-2 md:gap-3">
+                <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                  <ShieldCheck size={12} className="md:w-3.5 md:h-3.5" />
+                </div>
+                <span className="text-xs md:text-sm font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+                  Application: {lead.application_status}
+                </span>
+              </div>
+            )}
+            {lead.payment_status && (
+              <div className="flex items-center gap-2 md:gap-3">
+                <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                  <Zap size={12} className="md:w-3.5 md:h-3.5" />
+                </div>
+                <span className="text-xs md:text-sm font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+                  Payment: {lead.payment_status}
                 </span>
               </div>
             )}
