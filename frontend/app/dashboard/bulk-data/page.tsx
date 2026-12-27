@@ -265,15 +265,6 @@ export default function BulkDataPage() {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6 md:space-y-8 pb-20 font-sans"
     >
-      {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
-        <div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
-            Bulk <span className="gradient-text">Data Approval</span>
-          </h1>
-        </div>
-      </div>
-
       {/* Tabs */}
       <div className="flex gap-2 p-1.5 rounded-2xl w-fit" style={{ background: 'var(--bg-deep)', border: '1px solid var(--border-subtle)' }}>
         <button

@@ -10,6 +10,7 @@ import {
   Activity, Zap, Hash, Edit, Trash2
 } from 'lucide-react';
 import { useWebSocket } from '../../hooks/useWebSocket';
+import { TopBarActions } from '../HeaderContext';
 
 interface Lead {
   id: number;
@@ -452,31 +453,22 @@ export default function LeadsDashboard() {
   return (
     <div className="space-y-6 md:space-y-8 pb-20">
       
-      {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <h2 className="text-4xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
-            Leads <span className="gradient-text">Dashboard</span>
-          </h2>
-        </div>
-
-        <div className="flex gap-2.5">
-          {isFiltersActive && (
-            <button 
-              onClick={handleResetFilters}
-              className="px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest transition-all"
-              style={{ background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', color: '#dc2626' }}>
-              Reset Filters
-            </button>
-          )}
-          <button 
-            onClick={() => window.history.back()}
-            className="flex items-center gap-2 px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-sm"
-            style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
-            <ArrowLeft size={14} /> Back
+      <TopBarActions>
+        {isFiltersActive && (
+          <button
+            onClick={handleResetFilters}
+            className="px-3 md:px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest transition-all"
+            style={{ background: 'rgba(239, 68, 68, 0.05)', border: '1px solid rgba(239, 68, 68, 0.15)', color: '#dc2626' }}>
+            Reset Filters
           </button>
-        </div>
-      </div>
+        )}
+        <button
+          onClick={() => window.history.back()}
+          className="flex items-center gap-2 px-3 md:px-4 py-2 rounded-xl font-black text-xs uppercase tracking-widest transition-all shadow-sm"
+          style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
+          <ArrowLeft size={14} /> Back
+        </button>
+      </TopBarActions>
 
       {loading ? (
         <div className="py-40 flex flex-col items-center justify-center space-y-8">

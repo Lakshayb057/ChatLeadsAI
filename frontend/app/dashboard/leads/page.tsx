@@ -9,6 +9,7 @@ import {
   Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet
 } from 'lucide-react';
 import { useWebSocket } from '../../hooks/useWebSocket';
+import { TopBarActions } from '../HeaderContext';
 
 interface Lead {
   id: number;
@@ -757,53 +758,35 @@ export default function LeadsPage() {
         )}
       </AnimatePresence>
 
-      {/* ── Page Header ── */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
-        <div>
-          <h1 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
-            {isSuperAdmin ? 'All Company' : 'Identity'} <span className="gradient-text">Leads</span>
-          </h1>
-        </div>
-        <div className="flex gap-2 md:gap-3 w-full md:w-auto mt-2 md:mt-0">
-          {isSuperAdmin && (
-            <motion.button 
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              onClick={() => {
-                setWipeSession(filterSession);
-                setWipeCompany(filterCompany);
-                setShowDeleteAll(true);
-              }}
-              className="flex-1 md:flex-none px-4 md:px-6 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest flex justify-center items-center gap-2 transition-all group"
-              style={{ background: 'rgba(239,68,68,0.04)', border: '1px solid rgba(239,68,68,0.08)', color: '#dc2626' }}
-              onMouseEnter={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.08)'; }}
-              onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.04)'; }}>
-              <Trash2 size={14} className="md:w-4 md:h-4 group-hover:rotate-12 transition-transform" /> Wipe All
-            </motion.button>
-          )}
-          <motion.button 
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
+      <TopBarActions>
+        {isSuperAdmin && (
+          <button
             onClick={() => {
-              setUploadFile(null);
-              setUploadResult(null);
-              setShowUploadModal(true);
+              setWipeSession(filterSession);
+              setWipeCompany(filterCompany);
+              setShowDeleteAll(true);
             }}
-            className="flex-1 md:flex-none px-4 md:px-6 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest flex justify-center items-center gap-2 transition-all"
-            style={{ background: 'rgba(109,40,217,0.04)', border: '1px solid rgba(109,40,217,0.15)', color: 'var(--purple-mid)' }}
-            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(109,40,217,0.08)'; }}
-            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(109,40,217,0.04)'; }}>
-            <Upload size={14} className="md:w-4 md:h-4" /> Import Excel
-          </motion.button>
-          <motion.button 
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={openExportModal}
-            className="btn-primary flex-1 md:flex-none px-4 md:px-8 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-[10px] md:text-xs uppercase tracking-widest flex justify-center items-center gap-2 group">
-            <Download size={14} className="md:w-4 md:h-4 group-hover:-translate-y-0.5 transition-transform" /> Export
-          </motion.button>
-        </div>
-      </div>
+            className="px-3 md:px-4 py-2 md:py-2.5 rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest flex items-center gap-1.5 transition-all"
+            style={{ background: 'rgba(239,68,68,0.06)', border: '1px solid rgba(239,68,68,0.14)', color: '#dc2626' }}>
+            <Trash2 size={14} /> Wipe All
+          </button>
+        )}
+        <button
+          onClick={() => {
+            setUploadFile(null);
+            setUploadResult(null);
+            setShowUploadModal(true);
+          }}
+          className="px-3 md:px-4 py-2 md:py-2.5 rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest flex items-center gap-1.5 transition-all"
+          style={{ background: 'rgba(37,99,235,0.06)', border: '1px solid rgba(37,99,235,0.18)', color: 'var(--purple-mid)' }}>
+          <Upload size={14} /> Import Excel
+        </button>
+        <button
+          onClick={openExportModal}
+          className="btn-primary px-4 md:px-5 py-2 md:py-2.5 rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest flex items-center gap-1.5">
+          <Download size={14} /> Export
+        </button>
+      </TopBarActions>
 
       {/* ── Superadmin Stats Bar ── */}
       {isSuperAdmin && (

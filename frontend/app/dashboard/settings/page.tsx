@@ -218,13 +218,6 @@ export default function SettingsPage() {
       animate={{ opacity: 1, y: 0 }}
       className="max-w-5xl mx-auto space-y-6 md:space-y-8 pb-20"
     >
-      {/* Header */}
-      <div>
-        <h2 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
-          System <span className="gradient-text">Settings</span>
-        </h2>
-      </div>
-
       <div className="flex flex-col lg:grid lg:grid-cols-3 gap-6 md:gap-8">
         {/* Sidebar Tabs */}
         <div className="glass-card rounded-2xl md:rounded-3xl p-3 md:p-4 h-fit flex flex-row lg:flex-col overflow-x-auto lg:overflow-x-visible custom-scrollbar space-x-2 lg:space-x-0 lg:space-y-1">

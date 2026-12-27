@@ -16,6 +16,7 @@ import {
   Database
 } from 'lucide-react';
 import { usePathname, useRouter } from 'next/navigation';
+import { HeaderProvider, useHeaderActions } from './HeaderContext';
 
 function NavItem({
   icon,
@@ -61,8 +62,17 @@ function NavItem({
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
+  return (
+    <HeaderProvider>
+      <DashboardShell>{children}</DashboardShell>
+    </HeaderProvider>
+  );
+}
+
+function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
+  const { actions } = useHeaderActions();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
   
@@ -143,12 +153,35 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
         ))}
       </nav>
 
-      {/* Sign Out */}
-      <div className="pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+      {/* Profile + Sign Out */}
+      <div className="pt-4 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+        <div
+          title={!expanded ? `${displayName} (${role === 'superadmin' ? 'System Admin' : companyName})` : undefined}
+          className={`flex items-center ${expanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-0 py-2'} rounded-2xl`}
+          style={{ background: 'rgba(255,255,255,0.55)', border: '1px solid rgba(37,99,235,0.12)' }}
+        >
+          <div
+            className="w-9 h-9 rounded-xl shrink-0 flex items-center justify-center text-white font-black text-xs uppercase shadow-sm"
+            style={{
+              background: 'linear-gradient(135deg, #5b21b6 0%, #2563eb 52%, #00d4ff 100%)',
+            }}
+          >
+            {displayName.charAt(0)}
+          </div>
+          {expanded && (
+            <div className="min-w-0">
+              <p className="text-xs font-black text-[#020617] capitalize truncate">{displayName}</p>
+              <p className="text-[9px] font-bold uppercase tracking-widest truncate" style={{ color: 'var(--text-muted)' }}>
+                {role === 'superadmin' ? 'System Admin' : companyName}
+              </p>
+            </div>
+          )}
+        </div>
+
         <button
           onClick={handleSignOut}
           title={!expanded ? 'Sign Out' : undefined}
-          className={`flex items-center ${expanded ? 'gap-3 px-5' : 'justify-center px-0'} py-4 text-sm font-bold w-full rounded-2xl transition-colors duration-200 hover:bg-red-500/5 hover:text-red-600 text-[#020617] group`}
+          className={`flex items-center ${expanded ? 'gap-3 px-5' : 'justify-center px-0'} py-3.5 text-sm font-bold w-full rounded-2xl transition-colors duration-200 hover:bg-red-500/5 hover:text-red-600 text-[#020617] group`}
         >
           <LogOut size={18} className="shrink-0" />
           {expanded && <span className="whitespace-nowrap">Sign Out</span>}
@@ -160,23 +193,27 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
   return (
     <div className="flex h-screen overflow-hidden bg-[var(--bg-void)] font-sans">
 
-      {/* ── Desktop Sidebar ── */}
-      <aside
-        onMouseEnter={() => setSidebarHovered(true)}
-        onMouseLeave={() => setSidebarHovered(false)}
-        className={`hidden lg:flex ${sidebarHovered ? 'w-72 p-6' : 'w-20 p-3'} flex-col relative z-20 shrink-0 transition-all duration-200`}
-        style={{
-          background: 'linear-gradient(180deg, rgba(91,33,182,0.14) 0%, rgba(37,99,235,0.11) 50%, rgba(0,212,255,0.16) 100%), #e9effa',
-          borderRight: '1px solid rgba(37,99,235,0.22)',
-          backdropFilter: 'blur(20px)',
-        }}
-      >
-        <div className="absolute top-0 left-0 right-0 h-1 pointer-events-none"
-          style={{ background: 'linear-gradient(90deg, #5b21b6 0%, #3b49df 100%)' }} />
-        <div className="absolute top-0 right-0 w-px h-full pointer-events-none"
-          style={{ background: 'linear-gradient(180deg, rgba(91,33,182,0.28), rgba(37,99,235,0.2) 50%, rgba(0,212,255,0.28))' }} />
-        <SidebarContent expanded={sidebarHovered} />
-      </aside>
+      {/* ── Desktop Sidebar (fixed 80px footprint, overlays content on hover) ── */}
+      <div className="hidden lg:block w-20 shrink-0 relative z-30">
+        <aside
+          onMouseEnter={() => setSidebarHovered(true)}
+          onMouseLeave={() => setSidebarHovered(false)}
+          className={`absolute inset-y-0 left-0 flex flex-col transition-all duration-200 ${
+            sidebarHovered ? 'w-72 p-6 shadow-2xl' : 'w-20 p-3'
+          }`}
+          style={{
+            background: 'linear-gradient(180deg, rgba(91,33,182,0.14) 0%, rgba(37,99,235,0.11) 50%, rgba(0,212,255,0.16) 100%), #e9effa',
+            borderRight: '1px solid rgba(37,99,235,0.22)',
+            backdropFilter: 'blur(20px)',
+          }}
+        >
+          <div className="absolute top-0 left-0 right-0 h-1 pointer-events-none"
+            style={{ background: 'linear-gradient(90deg, #5b21b6 0%, #3b49df 100%)' }} />
+          <div className="absolute top-0 right-0 w-px h-full pointer-events-none"
+            style={{ background: 'linear-gradient(180deg, rgba(91,33,182,0.28), rgba(37,99,235,0.2) 50%, rgba(0,212,255,0.28))' }} />
+          <SidebarContent expanded={sidebarHovered} />
+        </aside>
+      </div>
 
       {/* ── Mobile Sidebar Overlay ── */}
       {mobileOpen && (
@@ -215,37 +252,43 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           <div className="absolute bottom-0 left-0 right-0 h-px pointer-events-none"
             style={{ background: 'linear-gradient(90deg, rgba(91,33,182,0.2) 0%, rgba(37,99,235,0.22) 52%, rgba(0,212,255,0.3) 100%)' }} />
 
-          <div className="flex items-center gap-3 md:gap-4">
+          <div className="flex items-center gap-3 md:gap-4 min-w-0">
             {/* Mobile menu */}
             <button
-              className="lg:hidden p-2 rounded-xl bg-[var(--bg-hover)] text-[var(--text-secondary)] transition-colors"
+              className="lg:hidden p-2 rounded-xl bg-[var(--bg-hover)] text-[var(--text-secondary)] transition-colors shrink-0"
               onClick={() => setMobileOpen(true)}
             >
               <Menu size={20} />
             </button>
+
+            <h1 className="text-xl sm:text-2xl md:text-3xl font-black tracking-tight text-[var(--text-primary)] truncate">
+              {pathname === '/dashboard' && (
+                <>Intelligence <span className="gradient-text">War Room</span></>
+              )}
+              {pathname.startsWith('/dashboard/leads-dashboard') && (
+                <>Leads <span className="gradient-text">Dashboard</span></>
+              )}
+              {pathname === '/dashboard/leads' && (
+                <>{role === 'superadmin' ? 'All Company' : 'Identity'} <span className="gradient-text">Leads</span></>
+              )}
+              {pathname.startsWith('/dashboard/bulk-data') && (
+                <>Bulk <span className="gradient-text">Data Approval</span></>
+              )}
+              {pathname.startsWith('/dashboard/whatsapp') && (
+                <>Device <span className="gradient-text">Fleet</span></>
+              )}
+              {pathname.startsWith('/dashboard/users') && (
+                <>Client <span className="gradient-text">Companies</span></>
+              )}
+              {pathname.startsWith('/dashboard/settings') && (
+                <>System <span className="gradient-text">Settings</span></>
+              )}
+            </h1>
           </div>
 
-          {/* Right */}
-          <div className="flex items-center gap-3 md:gap-5">
-
-            {/* User details mapped dynamically */}
-            <div className="flex items-center gap-2 md:gap-3">
-              <div className="hidden sm:block text-right">
-                <p className="text-xs md:text-sm font-black text-[var(--text-primary)] capitalize">{displayName}</p>
-                <p className="text-[9px] md:text-[10px] font-bold uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>
-                  {role === 'superadmin' ? 'System Admin' : companyName}
-                </p>
-              </div>
-              <div
-                className="w-9 h-9 md:w-11 md:h-11 rounded-xl md:rounded-2xl relative overflow-hidden flex items-center justify-center text-white font-black text-xs md:text-sm uppercase shadow-md cursor-pointer"
-                style={{
-                  background: 'linear-gradient(135deg, #5b21b6 0%, #2563eb 52%, #00d4ff 100%)',
-                  border: '2px solid rgba(37,99,235,0.25)',
-                }}
-              >
-                {displayName.charAt(0)}
-              </div>
-            </div>
+          {/* Right: Page Action Buttons */}
+          <div className="flex items-center gap-2 md:gap-3 shrink-0">
+            {actions}
           </div>
         </header>
 

@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
+import { TopBarActions } from '../HeaderContext';
 import {
   Briefcase, Plus, Trash2, Mail, Lock, ShieldAlert,
   Loader2, CheckCircle2, AlertCircle, Smartphone, User, Globe, Edit2
@@ -198,20 +199,13 @@ export default function CompaniesPage() {
 
   return (
     <div className="space-y-8 animate-fade-in pb-20">
-      
-      {/* Upper header */}
-      <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-        <div>
-          <h2 className="text-4xl font-black tracking-tight text-[var(--text-primary)]">
-            Client <span className="gradient-text">Companies</span>
-          </h2>
-        </div>
+      <TopBarActions>
         <button onClick={handleAddClick}
-          className="btn-primary px-6 py-3.5 rounded-xl font-black text-sm flex items-center gap-2 group">
-          <Plus size={16} className="group-hover:rotate-90 transition-transform duration-300" />
+          className="btn-primary px-4 md:px-5 py-2.5 rounded-xl font-black text-xs md:text-sm flex items-center gap-2 group">
+          <Plus size={16} />
           Add Company Client
         </button>
-      </div>
+      </TopBarActions>
 
       {/* Metrics Row */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-6">

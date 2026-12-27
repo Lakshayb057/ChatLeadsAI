@@ -171,16 +171,6 @@ export default function DashboardOverview() {
 
   return (
     <div className="space-y-6 md:space-y-8 pb-20">
-
-      {/* ── Header ── */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-6">
-        <div>
-          <h2 className="text-4xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
-            Intelligence <span className="gradient-text">War Room</span>
-          </h2>
-        </div>
-      </div>
-
       {/* ── Stat Cards ── */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 md:gap-6">
         <StatCard

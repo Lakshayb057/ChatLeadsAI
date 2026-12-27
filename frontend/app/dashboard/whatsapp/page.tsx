@@ -7,6 +7,7 @@ import {
   Wifi, Plus, Trash2, Server, X, Briefcase, Users, ChevronDown, ChevronUp
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
+import { TopBarActions } from '../HeaderContext';
 
 interface Session {
   id: number;
@@ -413,68 +414,51 @@ export default function WhatsAppPage() {
         )}
       </AnimatePresence>
 
-      {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 md:gap-6">
-        <div>
-          <h2 className="text-3xl md:text-5xl font-black tracking-tight text-[var(--text-primary)]">
-            Device <span className="gradient-text">Fleet</span>
-          </h2>
-        </div>
-
-        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 md:gap-4 mt-2 md:mt-0">
-          {/* Quota bar for regular users */}
-          {!isSuperAdmin && (
-            <div className="glass-card rounded-xl md:rounded-2xl px-4 md:px-5 py-2.5 md:py-3.5 flex flex-col justify-center min-w-[200px]"
-              style={{ border: '1px solid var(--border-subtle)', background: 'var(--bg-deep)' }}>
-              <div className="flex justify-between items-center mb-1 md:mb-1.5 text-[9px] md:text-[10px] font-black uppercase tracking-wider text-[var(--text-secondary)]">
-                <span>WhatsApp Quota</span>
-                <span className="text-[var(--purple-mid)] font-black">{sessions.length} / {maxSessions}</span>
-              </div>
-              <div className="w-full h-1 md:h-1.5 rounded-full bg-[var(--bg-hover)] overflow-hidden">
-                <div className="h-full rounded-full transition-all duration-500"
-                  style={{
-                    width: `${Math.min(100, (sessions.length / maxSessions) * 100)}%`,
-                    background: sessions.length >= maxSessions
-                      ? 'linear-gradient(90deg, #ec4899, #ef4444)'
-                      : 'linear-gradient(90deg, #0ea5e9, #2563eb)'
-                  }} />
-              </div>
+      <TopBarActions>
+        {!isSuperAdmin && (
+          <div className="hidden sm:flex rounded-xl px-3.5 py-2 flex-col justify-center min-w-[160px]"
+            style={{ border: '1px solid var(--border-subtle)', background: 'rgba(255,255,255,0.8)' }}>
+            <div className="flex justify-between items-center mb-1 text-[9px] font-black uppercase tracking-wider text-[var(--text-secondary)]">
+              <span>Quota</span>
+              <span className="text-[var(--purple-mid)] font-black">{sessions.length} / {maxSessions}</span>
             </div>
-          )}
-
-          {/* Superadmin stats pills */}
-          {isSuperAdmin && (
-            <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 md:gap-3">
-              <div className="glass-card rounded-xl md:rounded-2xl px-3 md:px-5 py-2 md:py-3 flex items-center justify-center sm:justify-start gap-2 md:gap-3"
-                style={{ border: '1px solid var(--border-subtle)' }}>
-                <Users size={14} className="md:w-3.5 md:h-3.5" style={{ color: 'var(--purple-mid)' }} />
-                <div>
-                  <p className="text-xs md:text-sm font-black" style={{ color: 'var(--text-primary)' }}>{companyGroups.length}</p>
-                  <p className="text-[8px] md:text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Companies</p>
-                </div>
-              </div>
-              <div className="glass-card rounded-xl md:rounded-2xl px-3 md:px-5 py-2 md:py-3 flex items-center justify-center sm:justify-start gap-2 md:gap-3"
-                style={{ border: '1px solid rgba(16,185,129,0.2)', background: 'rgba(16,185,129,0.04)' }}>
-                <Wifi size={14} className="md:w-3.5 md:h-3.5 text-emerald-500" />
-                <div>
-                  <p className="text-xs md:text-sm font-black text-emerald-500">{totalConnected}</p>
-                  <p className="text-[8px] md:text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Live</p>
-                </div>
-              </div>
+            <div className="w-full h-1 rounded-full bg-[var(--bg-hover)] overflow-hidden">
+              <div className="h-full rounded-full transition-all duration-500"
+                style={{
+                  width: `${Math.min(100, (sessions.length / maxSessions) * 100)}%`,
+                  background: sessions.length >= maxSessions
+                    ? 'linear-gradient(90deg, #ec4899, #ef4444)'
+                    : 'linear-gradient(90deg, #0ea5e9, #2563eb)'
+                }} />
             </div>
-          )}
+          </div>
+        )}
 
-          <motion.button 
-            whileHover={{ scale: 1.05 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={() => setShowModal(true)}
-            disabled={!isSuperAdmin && sessions.length >= maxSessions}
-            className="btn-primary px-6 md:px-8 py-3.5 md:py-4 rounded-xl md:rounded-2xl font-black text-xs md:text-sm flex items-center justify-center gap-2 group disabled:opacity-50 disabled:cursor-not-allowed">
-            <Plus size={16} className="md:w-4.5 md:h-4.5 group-hover:rotate-90 transition-transform duration-300" />
-            Link New Device
-          </motion.button>
-        </div>
-      </div>
+        {isSuperAdmin && (
+          <div className="hidden md:flex items-center gap-2">
+            <div className="rounded-xl px-3 py-1.5 flex items-center gap-2"
+              style={{ border: '1px solid var(--border-subtle)', background: 'rgba(255,255,255,0.8)' }}>
+              <Users size={13} style={{ color: 'var(--purple-mid)' }} />
+              <span className="text-xs font-black" style={{ color: 'var(--text-primary)' }}>{companyGroups.length}</span>
+              <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Companies</span>
+            </div>
+            <div className="rounded-xl px-3 py-1.5 flex items-center gap-2"
+              style={{ border: '1px solid rgba(16,185,129,0.2)', background: 'rgba(16,185,129,0.06)' }}>
+              <Wifi size={13} className="text-emerald-500" />
+              <span className="text-xs font-black text-emerald-600">{totalConnected}</span>
+              <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Live</span>
+            </div>
+          </div>
+        )}
+
+        <button
+          onClick={() => setShowModal(true)}
+          disabled={!isSuperAdmin && sessions.length >= maxSessions}
+          className="btn-primary px-4 md:px-5 py-2.5 rounded-xl font-black text-xs md:text-sm flex items-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed">
+          <Plus size={16} />
+          Link New Device
+        </button>
+      </TopBarActions>
 
       {/* Content */}
       {loading ? (
