@@ -827,10 +827,6 @@ export default function LeadsPage() {
                 <p className="font-black text-[#2563eb]">{viewLead.arn || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
-                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Confidence</p>
-                <p className="font-black text-[var(--text-primary)]">{Math.round(viewLead.confidence * 100)}%</p>
-              </div>
-              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Application Status</p>
                 <p className="font-bold text-[var(--text-primary)]">{viewLead.application_status || '—'}</p>
               </div>
@@ -1239,42 +1235,36 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
       <div className="p-4 md:p-6 relative">
         <div className="flex flex-col xl:flex-row gap-4 md:gap-6 items-start xl:items-center">
 
-          {/* 1. Avatar + Name + Company */}
-          <div className="flex items-center gap-3.5 w-full xl:w-56 shrink-0">
-            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
-              style={{ background: accentBg, border: '1px solid var(--border-bright)' }}>
-              <User size={20} className="text-[var(--purple-mid)]" />
-            </div>
-            <div className="min-w-0">
-              <h3 className="text-base md:text-lg font-black text-[var(--text-primary)] tracking-tight truncate">
-                {lead.extracted_name || 'Anonymous Lead'}
-              </h3>
-              {lead.company && (
-                <div className="flex items-center gap-1.5 mt-0.5">
-                  <Building2 size={11} style={{ color: 'var(--text-ghost)' }} />
-                  <p className="text-[11px] font-bold truncate" style={{ color: 'var(--text-secondary)' }}>{lead.company}</p>
-                </div>
-              )}
-              {lead.excel_updated && (
-                <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full border border-emerald-500/20">
-                  Excel Synced
-                </span>
-              )}
-            </div>
+          {/* 1. Name + Company (no profile logo) */}
+          <div className="w-full xl:w-44 shrink-0 min-w-0">
+            <h3 className="text-base md:text-lg font-black text-[var(--text-primary)] tracking-tight truncate">
+              {lead.extracted_name || 'Anonymous Lead'}
+            </h3>
+            {lead.company && (
+              <div className="flex items-center gap-1.5 mt-0.5">
+                <Building2 size={11} style={{ color: 'var(--text-ghost)' }} />
+                <p className="text-[11px] font-bold truncate" style={{ color: 'var(--text-secondary)' }}>{lead.company}</p>
+              </div>
+            )}
+            {lead.excel_updated && (
+              <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                Excel Synced
+              </span>
+            )}
           </div>
 
-          {/* 2. Contact Info (Email, Mobile, ARN, Application, Payment) */}
-          <div className="flex flex-col gap-2 w-full xl:w-72 shrink-0 xl:border-l xl:pl-6" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center gap-2.5">
+          {/* 2. Contact Info in 2x2 Grid (Email, Mobile, ARN, Application, Payment) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 w-full xl:w-[360px] shrink-0 xl:border-l xl:pl-5" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                 <Mail size={13} />
               </div>
-              <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+              <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }} title={lead.email || ''}>
                 {lead.email || 'no-email@detected.ai'}
               </span>
             </div>
-            <div className="flex items-center gap-2.5">
+            <div className="flex items-center gap-2 min-w-0">
               <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                 <Phone size={13} />
@@ -1283,30 +1273,26 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                 {lead.mobile || 'Unknown Frequency'}
               </span>
             </div>
-            {lead.arn && (
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                  <Hash size={13} />
-                </div>
-                <span className="text-xs font-black truncate" style={{ color: 'var(--purple-mid)' }}>
-                  ARN: {lead.arn}
-                </span>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <Hash size={13} />
               </div>
-            )}
-            {lead.application_status && (
-              <div className="flex items-center gap-2.5">
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
-                  style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                  <ShieldCheck size={13} />
-                </div>
-                <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
-                  Application: {lead.application_status}
-                </span>
+              <span className="text-xs font-black truncate" style={{ color: lead.arn ? 'var(--purple-mid)' : 'var(--text-ghost)' }}>
+                {lead.arn ? `ARN: ${lead.arn}` : 'ARN: —'}
+              </span>
+            </div>
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <ShieldCheck size={13} />
               </div>
-            )}
+              <span className="text-xs font-bold truncate" style={{ color: lead.application_status ? 'var(--text-secondary)' : 'var(--text-ghost)' }}>
+                {lead.application_status ? `Application: ${lead.application_status}` : 'Application: —'}
+              </span>
+            </div>
             {lead.payment_status && (
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2 min-w-0 sm:col-span-2">
                 <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
                   <Zap size={13} />
@@ -1318,8 +1304,8 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
             )}
           </div>
 
-          {/* 3. Inline Remarks + Save + View UTR Image (in the middle space) */}
-          <div className="flex-1 w-full min-w-0 xl:border-l xl:pl-6 space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+          {/* 3. Remarks Textarea + Stacked Save & View UTR Image Buttons */}
+          <div className="flex-1 w-full min-w-0 xl:border-l xl:pl-5 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
             {!lead.excel_updated ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -1332,39 +1318,41 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                     </span>
                   )}
                 </div>
-                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
-                  <input
-                    type="text"
+                <div className="flex items-stretch gap-2.5">
+                  <textarea
+                    rows={2}
                     value={localRemark}
                     onChange={e => setLocalRemark(e.target.value)}
                     placeholder="Enter remarks..."
                     disabled={isSaving}
-                    className="input-dark flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl font-bold text-xs disabled:opacity-50"
+                    className="input-dark flex-1 min-w-[140px] px-3.5 py-2 rounded-xl font-bold text-xs resize-none disabled:opacity-50"
                   />
-                  <button
-                    onClick={handleSaveRemark}
-                    disabled={isSaving || localRemark === (lead.remarks || '')}
-                    className="btn-primary px-3.5 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
-                  >
-                    <Check size={12} /> Save
-                  </button>
-                  {lead.utr_image_url && (
-                    <a
-                      href={lead.utr_image_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="px-3.5 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors"
-                      style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: '#2563eb' }}
+                  <div className="flex flex-col justify-center gap-1.5 shrink-0 w-36">
+                    <button
+                      onClick={handleSaveRemark}
+                      disabled={isSaving || localRemark === (lead.remarks || '')}
+                      className="btn-primary w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
                     >
-                      <ExternalLink size={12} /> View UTR Image
-                    </a>
-                  )}
+                      <Check size={12} /> Save
+                    </button>
+                    {lead.utr_image_url && (
+                      <a
+                        href={lead.utr_image_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                        style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: '#2563eb' }}
+                      >
+                        <ExternalLink size={12} /> View UTR Image
+                      </a>
+                    )}
+                  </div>
                 </div>
               </>
             ) : (
-              <div className="flex flex-wrap items-center gap-2">
+              <div className="flex flex-col gap-2">
                 {lead.remarks && (
-                  <p className="text-xs font-medium italic text-[var(--text-secondary)] truncate">
+                  <p className="text-xs font-medium italic text-[var(--text-secondary)] line-clamp-2">
                     &ldquo;{lead.remarks}&rdquo;
                   </p>
                 )}
@@ -1373,7 +1361,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                     href={lead.utr_image_url}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="px-3.5 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors"
+                    className="w-fit px-3.5 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors"
                     style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: '#2563eb' }}
                   >
                     <ExternalLink size={12} /> View UTR Image
@@ -1383,25 +1371,8 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
             )}
           </div>
 
-          {/* 4. Confidence + Eye + Edit + Delete */}
-          <div className="flex items-center justify-between w-full xl:w-auto gap-3 shrink-0 pt-3 xl:pt-0 border-t xl:border-t-0" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center xl:flex-col gap-2 xl:gap-1">
-              <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
-                <svg className="w-full h-full -rotate-90">
-                  <circle cx="50%" cy="50%" r="42%" fill="transparent" stroke="var(--border-glow)" strokeWidth="4" />
-                  <circle cx="50%" cy="50%" r="42%" fill="transparent"
-                    stroke={lead.confidence > 0.8 ? '#10b981' : '#f59e0b'} strokeWidth="4"
-                    strokeDasharray="264%" strokeDashoffset={`${264 * (1 - lead.confidence)}%`}
-                    strokeLinecap="round" />
-                </svg>
-                <span className="absolute text-[9px] font-black text-[var(--text-primary)]">
-                  {Math.round(lead.confidence * 100)}%
-                </span>
-              </div>
-              <p className="text-[8px] font-black uppercase tracking-widest" style={{ color: 'var(--text-ghost)' }}>Confidence</p>
-            </div>
-
-            <div className="flex items-center gap-2">
+          {/* 4. Actions: Eye + Edit + Delete (Confidence removed) */}
+          <div className="flex items-center justify-end w-full xl:w-auto gap-2 shrink-0 pt-3 xl:pt-0 border-t xl:border-t-0" style={{ borderColor: 'var(--border-subtle)' }}>
               <button
                 onClick={onView}
                 title="View Full Lead Details"
@@ -1430,7 +1401,6 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
               >
                 <Trash2 size={16} />
               </button>
-            </div>
           </div>
         </div>
       </div>
