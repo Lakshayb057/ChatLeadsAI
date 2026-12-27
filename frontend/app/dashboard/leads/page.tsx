@@ -6,7 +6,7 @@ import {
   Search, Download, User, Building2, Calendar,
   Zap, Phone, Mail, ShieldCheck, Trash2, MessageCircle, Server,
   Wifi, ChevronRight, ChevronLeft, Briefcase, Hash, Filter, Edit, Upload,
-  Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet
+  Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet, Eye, X, ExternalLink
 } from 'lucide-react';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { TopBarActions, TopBarFilters } from '../HeaderContext';
@@ -84,6 +84,7 @@ export default function LeadsPage() {
   const [filterCompany, setFilterCompany] = useState('');
   const [filterExcelSync, setFilterExcelSync] = useState('');
   const [deleteId, setDeleteId] = useState<number | null>(null);
+  const [viewLead, setViewLead] = useState<Lead | null>(null);
   const [showDeleteAll, setShowDeleteAll] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
   const [availableSessions, setAvailableSessions] = useState<SessionInfo[]>([]);
@@ -781,6 +782,131 @@ export default function LeadsPage() {
         )}
       </AnimatePresence>
 
+      {/* ── Right-Edge Lead Details Drawer ── */}
+      {viewLead && (
+        <div
+          className="fixed inset-0 z-[115] flex justify-end p-0"
+          style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}
+          onClick={() => setViewLead(null)}
+        >
+          <div
+            className="w-full sm:max-w-lg h-full p-6 md:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl"
+            style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 pb-4 border-b" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="min-w-0">
+                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-[#2563eb]">Lead Full Details</p>
+                <h3 className="text-xl md:text-2xl font-black text-[var(--text-primary)] mt-1 truncate">
+                  {viewLead.extracted_name || 'Anonymous Lead'}
+                </h3>
+                {viewLead.company && (
+                  <p className="text-xs font-bold mt-0.5" style={{ color: 'var(--text-secondary)' }}>{viewLead.company}</p>
+                )}
+              </div>
+              <button
+                onClick={() => setViewLead(null)}
+                className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 transition-colors"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Email</p>
+                <p className="font-bold text-[var(--text-primary)] break-all">{viewLead.email || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Mobile</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.mobile || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>ARN / UTR</p>
+                <p className="font-black text-[#2563eb]">{viewLead.arn || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Confidence</p>
+                <p className="font-black text-[var(--text-primary)]">{Math.round(viewLead.confidence * 100)}%</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Application Status</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.application_status || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Payment Status</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.payment_status || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Session</p>
+                <p className="font-bold text-[var(--text-primary)] uppercase">{viewLead.session_id?.replace(/_/g, ' ') || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Captured At</p>
+                <p className="font-bold text-[var(--text-primary)]">
+                  {new Date(viewLead.created_at).toLocaleDateString()} {new Date(viewLead.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </p>
+              </div>
+            </div>
+
+            {viewLead.source_message && (
+              <div className="p-4 rounded-2xl border space-y-1.5" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest text-[#2563eb]">Captured Message</p>
+                <p className="text-xs font-medium text-[var(--text-primary)] whitespace-pre-wrap break-words">
+                  &ldquo;{viewLead.source_message}&rdquo;
+                </p>
+              </div>
+            )}
+
+            {viewLead.utr_image_url && (
+              <div className="p-4 rounded-2xl border space-y-3" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <div className="flex items-center justify-between">
+                  <p className="text-[9px] font-black uppercase tracking-widest text-[#2563eb]">UTR / Transaction Screenshot</p>
+                  <a
+                    href={viewLead.utr_image_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 text-[10px] font-black uppercase tracking-wider text-[#2563eb] hover:underline"
+                  >
+                    Open Full Image <ExternalLink size={12} />
+                  </a>
+                </div>
+                <img
+                  src={viewLead.utr_image_url}
+                  alt="UTR Proof"
+                  className="w-full max-h-64 object-contain rounded-xl border bg-white"
+                  style={{ borderColor: 'var(--border-subtle)' }}
+                />
+              </div>
+            )}
+
+            {viewLead.remarks && (
+              <div className="p-4 rounded-2xl border space-y-1.5" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Remarks</p>
+                <p className="text-xs font-bold text-[var(--text-primary)]">{viewLead.remarks}</p>
+              </div>
+            )}
+
+            {viewLead.excel_updated && (
+              <div className="p-4 rounded-2xl border space-y-2 text-xs" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest text-emerald-600">Excel Matched Details</p>
+                <div className="grid grid-cols-2 gap-2">
+                  <p className="text-[var(--text-secondary)]">KYC: <strong className="text-[var(--text-primary)]">{viewLead.kyc_status || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">VKYC: <strong className="text-[var(--text-primary)]">{viewLead.vkyc_status || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">Decision: <strong className="text-[var(--text-primary)]">{viewLead.final_decision || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">Stage: <strong className="text-[var(--text-primary)]">{viewLead.current_stage || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">State: <strong className="text-[var(--text-primary)]">{viewLead.state || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">LG Code: <strong className="text-[var(--text-primary)]">{viewLead.lg_code || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">Executive: <strong className="text-[var(--text-primary)]">{viewLead.executive_name || 'N/A'}</strong></p>
+                  <p className="text-[var(--text-secondary)]">City: <strong className="text-[var(--text-primary)]">{viewLead.agent_city || 'N/A'}</strong></p>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      )}
+
       <TopBarActions>
         {isSuperAdmin && (
           <button
@@ -950,6 +1076,7 @@ export default function LeadsPage() {
               <LeadCard
                 key={lead.id} lead={lead} index={i}
                 isSuperAdmin={isSuperAdmin}
+                onView={() => setViewLead(lead)}
                 onDelete={() => setDeleteId(lead.id)}
                 onEdit={() => startEditing(lead)}
               />
@@ -1056,8 +1183,8 @@ const Modal = ({ children }: { children: React.ReactNode }) => (
   </div>
 );
 
-function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
-  lead: Lead; index: number; isSuperAdmin: boolean; onDelete: () => void; onEdit: () => void;
+function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
+  lead: Lead; index: number; isSuperAdmin: boolean; onView: () => void; onDelete: () => void; onEdit: () => void;
 }) {
   const [showExcelDetails, setShowExcelDetails] = useState(false);
 
@@ -1105,329 +1232,208 @@ function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
   const accentBg = 'linear-gradient(135deg, rgba(37,99,235,0.1), rgba(37,99,235,0.05))';
 
   return (
-    <motion.div 
-      variants={{
-        hidden: { opacity: 0, y: 20 },
-        show: { opacity: 1, y: 0, transition: { type: "spring", bounce: 0.3 } }
-      }}
-      whileHover={{ scale: 1.01, boxShadow: '0 8px 30px rgba(0,0,0,0.12)' }}
+    <div
       className="glass-card rounded-2xl md:rounded-3xl overflow-hidden relative"
       style={{ border: '1px solid var(--border-subtle)' }}
     >
-      {/* Company banner — superadmin only */}
-      {isSuperAdmin && lead.owner_company && (
-        <div className="flex flex-wrap items-center gap-2 md:gap-3 px-4 md:px-8 py-2.5 md:py-3"
-          style={{ background: 'var(--bg-hover)', borderBottom: '1px solid var(--border-subtle)' }}>
-          <Briefcase size={12} style={{ color: 'var(--purple-mid)' }} />
-          <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--purple-mid)' }}>
-            {lead.owner_company}
-          </span>
-          <ChevronRight size={10} style={{ color: 'var(--text-ghost)' }} />
-          <span className="text-[9px] md:text-[10px] font-black uppercase tracking-[0.15em] truncate max-w-[120px] md:max-w-none" style={{ color: 'var(--text-muted)' }}>
-            {lead.session_id?.replace(/_/g, ' ')}
-          </span>
-          {lead.owner_name && (
-            <>
-              <span className="hidden md:inline" style={{ color: 'var(--border-glow)' }}>·</span>
-              <span className="text-[9px] md:text-[10px] font-bold" style={{ color: 'var(--text-ghost)' }}>
-                {lead.owner_name}
-              </span>
-            </>
-          )}
-        </div>
-      )}
+      <div className="p-4 md:p-6 relative">
+        <div className="flex flex-col xl:flex-row gap-4 md:gap-6 items-start xl:items-center">
 
-      <div className="p-5 md:p-8 relative">
-        <div className="flex flex-col lg:flex-row gap-5 md:gap-8 items-start lg:items-center">
-
-          {/* Avatar + Name + Company */}
-          <div className="flex items-center gap-4 md:gap-5 w-full lg:w-auto mt-2 lg:mt-0">
-            <div className="w-12 h-12 md:w-16 md:h-16 rounded-xl md:rounded-2xl flex items-center justify-center text-white shrink-0 relative overflow-hidden"
+          {/* 1. Avatar + Name + Company */}
+          <div className="flex items-center gap-3.5 w-full xl:w-56 shrink-0">
+            <div className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0"
               style={{ background: accentBg, border: '1px solid var(--border-bright)' }}>
-              <User size={20} className="md:w-[28px] md:h-[28px] text-[var(--purple-mid)]" />
+              <User size={20} className="text-[var(--purple-mid)]" />
             </div>
             <div className="min-w-0">
-              <h3 className="text-lg md:text-xl font-black text-[var(--text-primary)] tracking-tight truncate">
+              <h3 className="text-base md:text-lg font-black text-[var(--text-primary)] tracking-tight truncate">
                 {lead.extracted_name || 'Anonymous Lead'}
               </h3>
               {lead.company && (
-                <div className="flex items-center gap-1.5 md:gap-2 mt-0.5 md:mt-1">
-                  <Building2 size={12} className="md:w-[12px] md:h-[12px]" style={{ color: 'var(--text-ghost)' }} />
-                  <p className="text-[10px] md:text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>{lead.company}</p>
+                <div className="flex items-center gap-1.5 mt-0.5">
+                  <Building2 size={11} style={{ color: 'var(--text-ghost)' }} />
+                  <p className="text-[11px] font-bold truncate" style={{ color: 'var(--text-secondary)' }}>{lead.company}</p>
                 </div>
               )}
-              {/* Session tag — for non-superadmin or when no banner */}
-              {(!isSuperAdmin || !lead.owner_company) && lead.session_id && (
-                <div className="flex items-center gap-1 md:gap-1.5 mt-1 md:mt-1.5">
-                  <Hash size={10} className="md:w-[11px] md:h-[11px]" style={{ color: 'var(--text-ghost)' }} />
-                  <span className="text-[9px] md:text-[10px] font-black uppercase tracking-widest truncate" style={{ color: 'var(--text-ghost)' }}>
-                    {lead.session_id.replace(/_/g, ' ')}
-                  </span>
-                </div>
+              {lead.excel_updated && (
+                <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full border border-emerald-500/20">
+                  Excel Synced
+                </span>
               )}
             </div>
           </div>
 
-          {/* Contact Info */}
-          <div className="flex flex-col gap-2 md:gap-3 w-full lg:w-auto lg:border-l lg:pl-8" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center gap-2 md:gap-3">
-              <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+          {/* 2. Contact Info (Email, Mobile, ARN, Application, Payment) */}
+          <div className="flex flex-col gap-2 w-full xl:w-72 shrink-0 xl:border-l xl:pl-6" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <Mail size={12} className="md:w-3.5 md:h-3.5" />
+                <Mail size={13} />
               </div>
-              <span className="text-xs md:text-sm font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+              <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
                 {lead.email || 'no-email@detected.ai'}
               </span>
             </div>
-            <div className="flex items-center gap-2 md:gap-3">
-              <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <Phone size={12} className="md:w-3.5 md:h-3.5" />
+                <Phone size={13} />
               </div>
-              <span className="text-xs md:text-sm font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+              <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
                 {lead.mobile || 'Unknown Frequency'}
               </span>
             </div>
             {lead.arn && (
-              <div className="flex items-center gap-2 md:gap-3">
-                <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                  <Hash size={12} className="md:w-3.5 md:h-3.5" />
+                  <Hash size={13} />
                 </div>
-                <span className="text-xs md:text-sm font-black truncate flex items-center gap-1.5 flex-wrap" style={{ color: 'var(--purple-mid)' }}>
+                <span className="text-xs font-black truncate" style={{ color: 'var(--purple-mid)' }}>
                   ARN: {lead.arn}
-                  {lead.utr_image_url && (
-                    <a
-                      href={lead.utr_image_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-[9px] font-black uppercase tracking-wider bg-blue-500/10 text-[#2563eb] px-2 py-0.5 rounded-full border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
-                    >
-                      View UTR Image
-                    </a>
-                  )}
-                  {lead.excel_updated && (
-                    <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded-full border border-emerald-500/20">
-                      Excel Synced
-                    </span>
-                  )}
                 </span>
               </div>
             )}
             {lead.application_status && (
-              <div className="flex items-center gap-2 md:gap-3">
-                <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                  <ShieldCheck size={12} className="md:w-3.5 md:h-3.5" />
+                  <ShieldCheck size={13} />
                 </div>
-                <span className="text-xs md:text-sm font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
                   Application: {lead.application_status}
                 </span>
               </div>
             )}
             {lead.payment_status && (
-              <div className="flex items-center gap-2 md:gap-3">
-                <div className="w-6 h-6 md:w-8 md:h-8 rounded-md md:rounded-lg flex items-center justify-center shrink-0"
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                  <Zap size={12} className="md:w-3.5 md:h-3.5" />
+                  <Zap size={13} />
                 </div>
-                <span className="text-xs md:text-sm font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+                <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
                   Payment: {lead.payment_status}
                 </span>
               </div>
             )}
           </div>
 
-          {/* Confidence ring + delete */}
-          <div className="flex items-center justify-between w-full lg:w-auto lg:ml-auto gap-4 md:gap-6 mt-2 lg:mt-0 pt-4 lg:pt-0 border-t lg:border-t-0" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center md:flex-col gap-3 md:gap-1.5">
-              <div className="relative w-10 h-10 md:w-14 md:h-14 flex items-center justify-center shrink-0">
+          {/* 3. Inline Remarks + Save + View UTR Image (in the middle space) */}
+          <div className="flex-1 w-full min-w-0 xl:border-l xl:pl-6 space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
+            {!lead.excel_updated ? (
+              <>
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-[var(--purple-mid)]">
+                    Lead Remarks
+                  </label>
+                  {remarksSaved && (
+                    <span className="text-[9px] font-bold text-emerald-600 flex items-center gap-1">
+                      <Check size={10} /> Saved
+                    </span>
+                  )}
+                </div>
+                <div className="flex flex-wrap sm:flex-nowrap items-center gap-2">
+                  <input
+                    type="text"
+                    value={localRemark}
+                    onChange={e => setLocalRemark(e.target.value)}
+                    placeholder="Enter remarks..."
+                    disabled={isSaving}
+                    className="input-dark flex-1 min-w-[140px] px-3.5 py-2.5 rounded-xl font-bold text-xs disabled:opacity-50"
+                  />
+                  <button
+                    onClick={handleSaveRemark}
+                    disabled={isSaving || localRemark === (lead.remarks || '')}
+                    className="btn-primary px-3.5 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 cursor-pointer"
+                  >
+                    <Check size={12} /> Save
+                  </button>
+                  {lead.utr_image_url && (
+                    <a
+                      href={lead.utr_image_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="px-3.5 py-2.5 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors"
+                      style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: '#2563eb' }}
+                    >
+                      <ExternalLink size={12} /> View UTR Image
+                    </a>
+                  )}
+                </div>
+              </>
+            ) : (
+              <div className="flex flex-wrap items-center gap-2">
+                {lead.remarks && (
+                  <p className="text-xs font-medium italic text-[var(--text-secondary)] truncate">
+                    &ldquo;{lead.remarks}&rdquo;
+                  </p>
+                )}
+                {lead.utr_image_url && (
+                  <a
+                    href={lead.utr_image_url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="px-3.5 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors"
+                    style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: '#2563eb' }}
+                  >
+                    <ExternalLink size={12} /> View UTR Image
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+
+          {/* 4. Confidence + Eye + Edit + Delete */}
+          <div className="flex items-center justify-between w-full xl:w-auto gap-3 shrink-0 pt-3 xl:pt-0 border-t xl:border-t-0" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center xl:flex-col gap-2 xl:gap-1">
+              <div className="relative w-11 h-11 flex items-center justify-center shrink-0">
                 <svg className="w-full h-full -rotate-90">
                   <circle cx="50%" cy="50%" r="42%" fill="transparent" stroke="var(--border-glow)" strokeWidth="4" />
                   <circle cx="50%" cy="50%" r="42%" fill="transparent"
                     stroke={lead.confidence > 0.8 ? '#10b981' : '#f59e0b'} strokeWidth="4"
                     strokeDasharray="264%" strokeDashoffset={`${264 * (1 - lead.confidence)}%`}
-                    strokeLinecap="round"
-                    style={{ filter: `drop-shadow(0 0 4px ${lead.confidence > 0.8 ? '#10b981' : '#f59e0b'})` }} />
+                    strokeLinecap="round" />
                 </svg>
-                <span className="absolute text-[8px] md:text-[10px] font-black text-[var(--text-primary)]">
+                <span className="absolute text-[9px] font-black text-[var(--text-primary)]">
                   {Math.round(lead.confidence * 100)}%
                 </span>
               </div>
-              <p className="text-[8px] md:text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-ghost)' }}>Confidence</p>
+              <p className="text-[8px] font-black uppercase tracking-widest" style={{ color: 'var(--text-ghost)' }}>Confidence</p>
             </div>
 
-            {isSuperAdmin && (
-              <motion.button 
-                whileHover={{ scale: 1.1, backgroundColor: 'rgba(109,40,217,0.1)', borderColor: 'rgba(109,40,217,0.2)' }}
-                whileTap={{ scale: 0.9 }}
-                onClick={onEdit}
-                className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl flex items-center justify-center transition-colors shrink-0 group"
-                style={{ background: 'rgba(109,40,217,0.04)', border: '1px solid rgba(109,40,217,0.08)' }}>
-                <Edit size={16} className="md:w-4 md:h-4 text-[var(--text-muted)] group-hover:text-[var(--purple-mid)] transition-colors" />
-              </motion.button>
-            )}
-
-            <motion.button 
-              whileHover={{ scale: 1.1, backgroundColor: 'rgba(220,38,38,0.1)', borderColor: 'rgba(220,38,38,0.2)' }}
-              whileTap={{ scale: 0.9 }}
-              onClick={onDelete}
-              className="w-10 h-10 md:w-12 md:h-12 rounded-xl md:rounded-2xl flex items-center justify-center transition-colors shrink-0 group"
-              style={{ background: 'rgba(239,68,68,0.04)', border: '1px solid rgba(239,68,68,0.08)' }}>
-              <Trash2 size={16} className="md:w-4 md:h-4 text-[var(--text-muted)] group-hover:text-red-500 transition-colors" />
-            </motion.button>
-          </div>
-        </div>
-
-        {/* Collapsible Excel Details Accordion */}
-        {lead.excel_updated && (
-          <div className="mt-4 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
-            <button 
-              onClick={() => setShowExcelDetails(!showExcelDetails)}
-              className="flex items-center justify-between w-full text-left font-black text-[10px] md:text-xs uppercase tracking-widest text-[var(--purple-mid)] hover:underline">
-              <span>Matched Outcome Parameters</span>
-              <span className="flex items-center gap-1">
-                {showExcelDetails ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-              </span>
-            </button>
-            
-            <AnimatePresence>
-              {showExcelDetails && (
-                <motion.div
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="overflow-hidden mt-3"
-                >
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs p-4 rounded-2xl"
-                    style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)' }}>
-                    
-                    {/* Verification Log */}
-                    <div className="space-y-1.5">
-                      <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Verification Log</p>
-                      <p className="font-bold text-[var(--text-secondary)]">KYC Status: <span className="font-black text-[var(--text-primary)]">{lead.kyc_status || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">VKYC Status: <span className="font-black text-[var(--text-primary)]">{lead.vkyc_status || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">VKYC Expiry: <span className="font-black text-[var(--text-primary)]">{lead.vkyc_expiry_date || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">KYC Success/NR: <span className="font-black text-[var(--text-primary)]">{lead.kyc_success_nr || 'N/A'}</span></p>
-                    </div>
-
-                    {/* Application Specs */}
-                    <div className="space-y-1.5">
-                      <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Application Specs</p>
-                      <p className="font-bold text-[var(--text-secondary)]">App ID: <span className="font-black text-[var(--text-primary)]">{lead.application_id || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Product: <span className="font-black text-[var(--text-primary)]">{lead.product_des || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Card Type: <span className="font-black text-[var(--text-primary)]">{lead.card_type || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Card Active: <span className="font-black text-[var(--text-primary)]">{lead.card_active_status || 'N/A'}</span></p>
-                    </div>
-
-                    {/* Outcome Details */}
-                    <div className="space-y-1.5">
-                      <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Outcome Details</p>
-                      <p className="font-bold text-[var(--text-secondary)]">Final Decision: <span className="font-black text-[var(--text-primary)]">{lead.final_decision || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Decision Date: <span className="font-black text-[var(--text-primary)]">{lead.final_decision_date || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Stage: <span className="font-black text-[var(--text-primary)]">{lead.current_stage || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Decline Type: <span className="font-black text-[var(--text-primary)]">{lead.decline_type || 'N/A'}</span></p>
-                    </div>
-
-                    {/* Location & Capture */}
-                    <div className="space-y-1.5">
-                      <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Location & Capture</p>
-                      <p className="font-bold text-[var(--text-secondary)]">State: <span className="font-black text-[var(--text-primary)]">{lead.state || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Pincode: <span className="font-black text-[var(--text-primary)]">{lead.pincode || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">LG Code: <span className="font-black text-[var(--text-primary)]">{lead.lg_code || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Capture Link: {lead.capture_link ? (
-                        <a href={lead.capture_link} target="_blank" rel="noreferrer" className="text-[var(--purple-mid)] hover:underline font-black">Open Link</a>
-                      ) : 'N/A'}</p>
-                    </div>
-
-                    {/* Location & Agent Details */}
-                    <div className="space-y-1.5">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-blue-500">Location & Agent Details</p>
-                      <p className="font-bold text-[var(--text-secondary)]">Executive: <span className="font-black text-[var(--text-primary)]">{lead.executive_name || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)]">Exec Code: <span className="font-black text-[var(--text-primary)]">{lead.executive_code || 'N/A'}</span></p>
-                      <p className="font-bold text-[var(--text-secondary)] truncate">Venue / Retail: <span className="font-black text-[var(--purple-mid)]">{lead.agent_venue ? `${lead.agent_city} - ${lead.agent_place} - ${lead.agent_venue}` : 'N/A'}</span></p>
-                    </div>
-
-                    {/* Remarks/Dropoff */}
-                    {(lead.remarks || lead.dropoff_reason || lead.customer_type) && (
-                      <div className="sm:col-span-2 lg:col-span-5 mt-1.5 pt-2 border-t space-y-1" style={{ borderColor: 'var(--border-subtle)' }}>
-                        {lead.customer_type && <p className="font-bold text-[var(--text-secondary)]">Customer Type: <span className="font-black text-[var(--text-primary)]">{lead.customer_type}</span></p>}
-                        {lead.dropoff_reason && <p className="font-bold text-[var(--text-secondary)]">Dropoff Reason: <span className="font-black text-[var(--text-primary)]">{lead.dropoff_reason}</span></p>}
-                        {lead.remarks && <p className="font-bold text-[var(--text-secondary)]">Remarks: <span className="font-medium text-[var(--text-primary)] italic">"{lead.remarks}"</span></p>}
-                      </div>
-                    )}
-                  </div>
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </div>
-        )}
-
-        {/* Inline Remarks Editor for Un-synced Leads */}
-        {!lead.excel_updated && (
-          <div className="mt-4 pt-4 border-t space-y-2" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex justify-between items-center">
-              <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider text-[var(--purple-mid)]">
-                Lead Remarks (Un-synced)
-              </label>
-              {remarksSaved && (
-                <motion.span 
-                  initial={{ opacity: 0, scale: 0.8 }} 
-                  animate={{ opacity: 1, scale: 1 }} 
-                  className="text-[9px] font-bold text-emerald-600 flex items-center gap-1 bg-emerald-500/10 border border-emerald-500/20 px-2 py-0.5 rounded-full"
-                >
-                  <Check size={10} className="stroke-[3]" /> Saved successfully
-                </motion.span>
-              )}
-            </div>
-            
             <div className="flex items-center gap-2">
-              <input 
-                type="text" 
-                value={localRemark} 
-                onChange={e => setLocalRemark(e.target.value)}
-                placeholder="Enter remarks for this un-synced lead..."
-                disabled={isSaving}
-                className="input-dark w-full px-4 py-2.5 rounded-xl font-bold text-xs transition-all focus:ring-2 focus:ring-[var(--purple-mid)] disabled:opacity-50"
-              />
-              <button 
-                onClick={handleSaveRemark}
-                disabled={isSaving || localRemark === (lead.remarks || '')}
-                className="btn-primary px-4 py-2.5 rounded-xl font-black text-xs uppercase tracking-wider flex items-center justify-center gap-1.5 shrink-0 disabled:opacity-50 min-h-[38px] cursor-pointer"
+              <button
+                onClick={onView}
+                title="View Full Lead Details"
+                className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 hover:bg-blue-500/10"
+                style={{ background: 'rgba(37,99,235,0.06)', border: '1px solid rgba(37,99,235,0.16)', color: '#2563eb' }}
               >
-                {isSaving ? (
-                  <motion.div 
-                    animate={{ rotate: 360 }}
-                    transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                    className="w-3.5 h-3.5 rounded-full border-2 border-white border-t-transparent"
-                  />
-                ) : (
-                  <>
-                    <Check size={12} className="stroke-[2.5]" /> Save
-                  </>
-                )}
+                <Eye size={16} />
+              </button>
+
+              {isSuperAdmin && (
+                <button
+                  onClick={onEdit}
+                  title="Edit Lead"
+                  className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 hover:bg-blue-500/10"
+                  style={{ background: 'rgba(109,40,217,0.04)', border: '1px solid rgba(109,40,217,0.12)', color: 'var(--text-muted)' }}
+                >
+                  <Edit size={16} />
+                </button>
+              )}
+
+              <button
+                onClick={onDelete}
+                title="Delete Lead"
+                className="w-10 h-10 rounded-xl flex items-center justify-center transition-colors shrink-0 hover:bg-red-500/10 hover:text-red-500"
+                style={{ background: 'rgba(239,68,68,0.04)', border: '1px solid rgba(239,68,68,0.12)', color: 'var(--text-muted)' }}
+              >
+                <Trash2 size={16} />
               </button>
             </div>
           </div>
-        )}
-
-        {/* Footer */}
-        <div className="mt-4 md:mt-6 pt-4 md:pt-6 flex flex-col md:flex-row justify-between items-start md:items-center gap-3 md:gap-4"
-          style={{ borderTop: '1px solid var(--border-subtle)' }}>
-          <div className="flex items-start md:items-center gap-2 md:gap-3 px-3 md:px-5 py-2 md:py-3 rounded-lg md:rounded-xl w-full lg:w-2/3"
-            style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)' }}>
-            <MessageCircle size={14} className="md:w-3.5 md:h-3.5 text-[var(--purple-mid)] shrink-0 mt-0.5 md:mt-0" />
-            <p className="text-[10px] md:text-xs font-medium italic line-clamp-2 md:line-clamp-1" style={{ color: 'var(--text-secondary)' }}>
-              &ldquo;{lead.source_message}&rdquo;
-            </p>
-          </div>
-          <div className="flex items-center gap-1.5 md:gap-2 text-[9px] md:text-[10px] font-bold uppercase tracking-widest shrink-0 self-end md:self-auto" style={{ color: 'var(--text-ghost)' }}>
-            <Calendar size={12} className="md:w-3 md:h-3" />
-            {new Date(lead.created_at).toLocaleDateString()} at{' '}
-            {new Date(lead.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-          </div>
         </div>
       </div>
-    </motion.div>
+    </div>
   );
 }
