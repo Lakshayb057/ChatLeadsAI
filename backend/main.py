@@ -120,6 +120,7 @@ _raw_origins = os.getenv("CORS_ORIGINS", "")
 _extra = [o.strip() for o in _raw_origins.split(",") if o.strip()]
 ALLOWED_ORIGINS = list(set([
     "https://chat-leads-ai.vercel.app",
+    "https://chatleadsai.spikemarketingsolutions.in",
     "http://localhost:3000",
     "http://localhost:3001",
 ] + _extra))

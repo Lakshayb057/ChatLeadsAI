@@ -19,6 +19,6 @@ services:
       - key: OPENAI_API_KEY
         value: optional_if_provider_is_openai
       - key: CORS_ORIGINS
-        value: https://chat-leads-ai.vercel.app
+        value: https://chat-leads-ai.vercel.app,https://chatleadsai.spikemarketingsolutions.in
       - key: PYTHON_VERSION
         value: 3.11.0
