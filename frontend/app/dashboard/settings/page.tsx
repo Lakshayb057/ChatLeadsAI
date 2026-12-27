@@ -1,24 +1,14 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
+import { useSearchParams } from 'next/navigation';
 import {
-  Cpu, Database, User, Bell, Globe, Save,
+  Cpu, Database, User, Globe, Save,
   CheckCircle2, Zap, Shield, Activity, X,
-  Users, Plus, Trash2, MapPin, Building2
+  Users, Plus, Trash2, MapPin, Building2,
+  Eye, EyeOff, Copy, Check
 } from 'lucide-react';
-
-function SettingsTab({ icon, label, active, onClick }: { icon: React.ReactNode; label: string; active: boolean; onClick: () => void }) {
-  return (
-    <button onClick={onClick}
-      className={`flex items-center gap-3 md:gap-4 px-4 md:px-5 py-3 md:py-4 rounded-xl md:rounded-2xl font-bold text-xs md:text-sm w-full text-left transition-all duration-300 relative overflow-hidden ${
-        active ? 'bg-[var(--bg-hover)] text-[var(--purple-mid)] border-l-[3px] border-[var(--purple-mid)]' : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--purple-mid)]'
-      }`}>
-      <span className={active ? 'text-[var(--purple-mid)]' : ''}>{icon}</span>
-      <span>{label}</span>
-    </button>
-  );
-}
 
 function ProviderCard({ name, selected, desc, onClick }: { name: string; selected: boolean; desc: string; onClick: () => void }) {
   return (
@@ -46,14 +36,57 @@ function ProviderCard({ name, selected, desc, onClick }: { name: string; selecte
   );
 }
 
-function InputField({ label, defaultValue, type = 'text' }: { label: string; defaultValue: string; type?: string }) {
+function InputField({ label, defaultValue, type = 'text', copyable = false }: { label: string; defaultValue: string; type?: string; copyable?: boolean }) {
+  const [val, setVal] = useState(defaultValue);
+  const [visible, setVisible] = useState(false);
+  const [copied, setCopied] = useState(false);
+  const isPassword = type === 'password';
+
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(val);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1800);
+    } catch {}
+  };
+
   return (
     <div className="space-y-1.5 md:space-y-2">
       <label className="block text-[9px] md:text-[11px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
         {label}
       </label>
-      <input type={type} defaultValue={defaultValue}
-        className="input-dark w-full px-4 md:px-5 py-3 md:py-4 rounded-lg md:rounded-xl font-bold text-xs md:text-sm focus:ring-2 focus:ring-[var(--purple-mid)]" />
+      <div className="relative flex items-center">
+        <input
+          type={isPassword && !visible ? 'password' : 'text'}
+          value={val}
+          onChange={(e) => setVal(e.target.value)}
+          className={`input-dark w-full pl-4 md:pl-5 ${isPassword || copyable ? 'pr-24' : 'pr-4 md:pr-5'} py-3 md:py-4 rounded-lg md:rounded-xl font-bold text-xs md:text-sm focus:ring-2 focus:ring-[var(--purple-mid)]`}
+        />
+        {(isPassword || copyable) && (
+          <div className="absolute right-2 flex items-center gap-1">
+            {isPassword && (
+              <button
+                type="button"
+                onClick={() => setVisible((v) => !v)}
+                title={visible ? 'Hide' : 'Show'}
+                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[#2563eb] hover:bg-blue-500/10 transition-colors"
+              >
+                {visible ? <EyeOff size={15} /> : <Eye size={15} />}
+              </button>
+            )}
+            {copyable && (
+              <button
+                type="button"
+                onClick={handleCopy}
+                title={copied ? 'Copied' : 'Copy'}
+                className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[#2563eb] hover:bg-blue-500/10 transition-colors"
+              >
+                {copied ? <Check size={15} className="text-emerald-600" /> : <Copy size={15} />}
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
@@ -82,16 +115,18 @@ function SectionCard({ icon, title, subtitle, children }: { icon: React.ReactNod
   );
 }
 
-const TABS = [
-  { id: 'ai', label: 'AI Engine', icon: <Cpu size={16} className="md:w-[18px] md:h-[18px]" /> },
-  { id: 'database', label: 'Database', icon: <Database size={16} className="md:w-[18px] md:h-[18px]" /> },
-  { id: 'agents', label: 'Agents Location', icon: <Users size={16} className="md:w-[18px] md:h-[18px]" /> },
-  { id: 'notifications', label: 'Notifications', icon: <Bell size={16} className="md:w-[18px] md:h-[18px]" /> },
-  { id: 'api', label: 'API & Webhooks', icon: <Globe size={16} className="md:w-[18px] md:h-[18px]" /> },
-  { id: 'account', label: 'Account', icon: <User size={16} className="md:w-[18px] md:h-[18px]" /> },
-];
+const VALID_TABS = new Set(['ai', 'database', 'agents', 'api', 'account']);
 
 export default function SettingsPage() {
+  return (
+    <Suspense fallback={null}>
+      <SettingsContent />
+    </Suspense>
+  );
+}
+
+function SettingsContent() {
+  const searchParams = useSearchParams();
   const [role, setRole] = useState('user');
   const [activeTab, setActiveTab] = useState('ai');
   const [saving, setSaving] = useState(false);
@@ -131,13 +166,19 @@ export default function SettingsPage() {
   };
 
   useEffect(() => {
+    const tabParam = searchParams.get('tab');
     if (typeof window !== 'undefined') {
       const storedRole = localStorage.getItem('role') || 'user';
       setRole(storedRole);
       if (storedRole !== 'superadmin') {
         setActiveTab('agents');
+      } else if (tabParam && VALID_TABS.has(tabParam)) {
+        setActiveTab(tabParam);
       }
     }
+  }, [searchParams]);
+
+  useEffect(() => {
     fetchAgents();
   }, []);
 
@@ -216,25 +257,11 @@ export default function SettingsPage() {
     <motion.div 
       initial={{ opacity: 0, y: 20 }}
       animate={{ opacity: 1, y: 0 }}
-      className="max-w-5xl mx-auto space-y-6 md:space-y-8 pb-20"
+      className="max-w-4xl mx-auto space-y-6 md:space-y-8 pb-20"
     >
-      <div className="flex flex-col lg:grid lg:grid-cols-3 gap-6 md:gap-8">
-        {/* Sidebar Tabs */}
-        <div className="glass-card rounded-2xl md:rounded-3xl p-3 md:p-4 h-fit flex flex-row lg:flex-col overflow-x-auto lg:overflow-x-visible custom-scrollbar space-x-2 lg:space-x-0 lg:space-y-1">
-          {TABS.filter(tab => role === 'superadmin' || tab.id === 'agents').map(tab => (
-            <div key={tab.id} className="min-w-fit lg:min-w-0 flex-1 lg:flex-none">
-              <SettingsTab
-                icon={tab.icon}
-                label={tab.label}
-                active={activeTab === tab.id}
-                onClick={() => setActiveTab(tab.id)}
-              />
-            </div>
-          ))}
-        </div>
-
+      <div className="space-y-4 md:space-y-6">
         {/* Content */}
-        <div className="lg:col-span-2 space-y-4 md:space-y-6">
+        <div className="space-y-4 md:space-y-6">
           <AnimatePresence mode="wait">
             {activeTab === 'ai' && (
               <motion.div key="ai" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
@@ -293,44 +320,12 @@ export default function SettingsPage() {
               </motion.div>
             )}
 
-            {activeTab === 'notifications' && (
-              <motion.div key="notifications" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
-                <SectionCard icon={<Bell size={20} className="md:w-[22px] md:h-[22px]" />} title="Notification Preferences" subtitle="Configure alerts and webhooks">
-                  <div className="space-y-2 md:space-y-3">
-                    {[
-                      ['New Lead Captured', 'Notify when a new contact is extracted', true],
-                      ['Hot Lead Alert', 'Priority alert for high-intent leads', true],
-                      ['Session Disconnected', 'Alert when a WhatsApp session drops', false],
-                      ['Daily Summary', 'Receive daily performance digest', false],
-                    ].map(([title, desc, defaultEnabled], i) => {
-                      const [enabled, setEnabled] = useState(defaultEnabled as boolean);
-                      return (
-                        <div key={i} className="flex items-center justify-between p-4 md:p-5 rounded-xl md:rounded-2xl gap-4"
-                          style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)' }}>
-                          <div className="min-w-0">
-                            <p className="text-xs md:text-sm font-black text-[var(--text-primary)] truncate">{String(title)}</p>
-                            <p className="text-[9px] md:text-[10px] font-bold mt-0.5 md:mt-1 truncate" style={{ color: 'var(--text-secondary)' }}>{String(desc)}</p>
-                          </div>
-                          <div onClick={() => setEnabled(!enabled)}
-                            className={`w-10 md:w-12 h-5 md:h-6 rounded-full relative cursor-pointer transition-all duration-300 shrink-0`}
-                            style={{ background: enabled ? 'linear-gradient(135deg, #2563eb, #1e3a8a)' : 'var(--border-subtle)', border: `1px solid ${enabled ? 'rgba(37,99,235,0.3)' : 'var(--border-subtle)'}`, boxShadow: enabled ? 'var(--glow-purple)' : 'none' }}>
-                            <div className={`absolute top-0.5 w-4 h-4 md:w-5 md:h-5 rounded-full bg-white transition-all duration-300 ${enabled ? 'left-[calc(100%-18px)] md:left-[calc(100%-22px)]' : 'left-[2px]'}`}
-                              style={{ boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }} />
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </SectionCard>
-              </motion.div>
-            )}
-
             {activeTab === 'api' && (
               <motion.div key="api" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }}>
                 <SectionCard icon={<Globe size={20} className="md:w-[22px] md:h-[22px]" />} title="API & Webhooks" subtitle="Configure external integrations">
                   <div className="space-y-4 md:space-y-6">
-                    <InputField label="Webhook URL" defaultValue="https://your-endpoint.com/webhook" />
-                    <InputField label="API Key" defaultValue="cl_live_••••••••••••••••" type="password" />
+                    <InputField label="Webhook URL" defaultValue="https://your-endpoint.com/webhook" copyable />
+                    <InputField label="API Key" defaultValue="cl_live_••••••••••••••••" type="password" copyable />
                     <div className="p-4 md:p-5 rounded-xl md:rounded-2xl space-y-2 md:space-y-3"
                       style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)' }}>
                       <p className="text-[10px] md:text-xs font-black text-[var(--text-primary)] uppercase tracking-widest">Webhook Events</p>

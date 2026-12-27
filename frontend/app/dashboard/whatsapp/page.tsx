@@ -367,19 +367,15 @@ export default function WhatsAppPage() {
       {/* Create Modal */}
       <AnimatePresence>
         {showModal && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center p-0 sm:p-6 overflow-y-auto"
-            style={{ background: 'rgba(17,11,41,0.6)', backdropFilter: 'blur(16px)' }}>
-            <motion.div 
-              initial={{ y: "100%", scale: 0.9 }}
-              animate={{ y: 0, scale: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="w-full sm:max-w-lg rounded-t-[2.5rem] sm:rounded-[2.5rem] p-6 sm:p-10 space-y-6 max-h-[85vh] sm:max-h-[calc(100vh-3rem)] overflow-y-auto custom-scrollbar shadow-2xl"
-              style={{ background: 'var(--bg-deep)', border: '1px solid var(--border-bright)', boxShadow: '0 0 40px rgba(109, 40, 217, 0.15)' }}>
+          <div
+            className="fixed inset-0 z-[100] flex justify-end p-0"
+            style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}
+            onClick={() => setShowModal(false)}>
+            <div
+              className="w-full sm:max-w-md h-full p-6 sm:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl flex flex-col justify-between"
+              style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}
+              onClick={e => e.stopPropagation()}>
+              <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <div>
                   <h3 className="text-xl sm:text-2xl font-black text-[var(--text-primary)]">Link New Device</h3>
@@ -398,19 +394,20 @@ export default function WhatsAppPage() {
                 value={newSessionId}
                 onChange={e => setNewSessionId(e.target.value)}
                 onKeyDown={e => e.key === 'Enter' && handleCreate()} />
-              <div className="flex flex-col sm:flex-row gap-2 sm:gap-3">
+              </div>
+              <div className="flex flex-col sm:flex-row gap-2 sm:gap-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <button onClick={() => setShowModal(false)}
                   className="flex-1 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[10px] sm:text-xs uppercase tracking-widest hover:bg-opacity-80 transition-all"
                   style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
                   Cancel
                 </button>
                 <button onClick={handleCreate}
-                  className="btn-primary flex-1 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[10px] sm:text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all">
+                  className="btn-primary flex-1 py-3.5 sm:py-4 rounded-xl sm:rounded-2xl font-black text-[10px] sm:text-xs uppercase tracking-widest transition-all">
                   Initialize Session
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
       </AnimatePresence>
 

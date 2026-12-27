@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -9,13 +9,17 @@ import {
   LogOut,
   Zap,
   ChevronRight,
+  ChevronDown,
   Menu,
   X,
   Briefcase,
   BarChart2,
-  Database
+  Database,
+  Cpu,
+  Globe,
+  User
 } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { HeaderProvider, useHeaderActions } from './HeaderContext';
 
 function NavItem({
@@ -64,7 +68,9 @@ function NavItem({
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
     <HeaderProvider>
-      <DashboardShell>{children}</DashboardShell>
+      <Suspense fallback={null}>
+        <DashboardShell>{children}</DashboardShell>
+      </Suspense>
     </HeaderProvider>
   );
 }
@@ -72,9 +78,12 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 function DashboardShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
-  const { actions } = useHeaderActions();
+  const searchParams = useSearchParams();
+  const currentSettingsTab = searchParams.get('tab') || (pathname.startsWith('/dashboard/settings') ? 'ai' : '');
+  const { actions, filters } = useHeaderActions();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [sidebarHovered, setSidebarHovered] = useState(false);
+  const [settingsOpen, setSettingsOpen] = useState(pathname.startsWith('/dashboard/settings'));
   
   // Auth state
   const [role, setRole] = useState('user');
@@ -112,7 +121,18 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
     ...(role === 'superadmin' ? [
       { href: '/dashboard/users', label: 'Companies', icon: <Briefcase size={20} /> }
     ] : []),
-    { href: '/dashboard/settings', label: 'Settings', icon: <Settings size={20} /> },
+  ];
+
+  const settingsSubItems = [
+    ...(role === 'superadmin' ? [
+      { id: 'ai', label: 'AI Engine', icon: <Cpu size={16} /> },
+      { id: 'database', label: 'Database', icon: <Database size={16} /> },
+    ] : []),
+    { id: 'agents', label: 'Agents Location', icon: <Users size={16} /> },
+    ...(role === 'superadmin' ? [
+      { id: 'api', label: 'API & Webhooks', icon: <Globe size={16} /> },
+      { id: 'account', label: 'Account', icon: <User size={16} /> },
+    ] : []),
   ];
 
   const handleSignOut = () => {
@@ -136,7 +156,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       </div>
 
       {/* Nav */}
-      <nav className="flex-1 space-y-1.5">
+      <nav className="flex-1 space-y-1.5 overflow-y-auto custom-scrollbar pr-0.5">
         {navItems.map((item) => (
           <div key={item.href}>
             <NavItem
@@ -151,6 +171,65 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             />
           </div>
         ))}
+
+        {/* Settings Dropdown */}
+        <div>
+          <button
+            type="button"
+            title={!expanded ? 'Settings' : undefined}
+            onClick={() => {
+              if (!expanded) {
+                router.push(`/dashboard/settings?tab=${role === 'superadmin' ? 'ai' : 'agents'}`);
+                setMobileOpen(false);
+              } else {
+                setSettingsOpen((v) => !v);
+              }
+            }}
+            className={`w-full flex items-center ${expanded ? 'gap-4 px-5' : 'justify-center px-0'} py-4 rounded-2xl transition-all duration-200 font-bold text-sm text-[#020617] hover:bg-blue-500/5 ${
+              pathname.startsWith('/dashboard/settings') ? 'shadow-sm' : ''
+            }`}
+            style={pathname.startsWith('/dashboard/settings') ? {
+              background: 'linear-gradient(135deg, rgba(91,33,182,0.16) 0%, rgba(37,99,235,0.14) 55%, rgba(0,212,255,0.2) 100%)',
+              borderLeft: '3px solid #2563eb',
+            } : undefined}
+          >
+            <span className="shrink-0 text-[#020617]">
+              <Settings size={20} />
+            </span>
+            {expanded && (
+              <>
+                <span className="tracking-tight whitespace-nowrap text-[#020617]">Settings</span>
+                <span className="ml-auto text-[#020617] opacity-70">
+                  {settingsOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                </span>
+              </>
+            )}
+          </button>
+
+          {expanded && settingsOpen && (
+            <div className="mt-1 ml-4 pl-3 space-y-1 border-l" style={{ borderColor: 'rgba(37,99,235,0.2)' }}>
+              {settingsSubItems.map((sub) => {
+                const subActive = pathname.startsWith('/dashboard/settings') &&
+                  (currentSettingsTab === sub.id || (!searchParams.get('tab') && sub.id === (role === 'superadmin' ? 'ai' : 'agents')));
+                return (
+                  <a
+                    key={sub.id}
+                    href={`/dashboard/settings?tab=${sub.id}`}
+                    onClick={() => setMobileOpen(false)}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-xs font-bold transition-colors ${
+                      subActive
+                        ? 'bg-white/80 text-[#2563eb] shadow-sm'
+                        : 'text-[#020617] hover:bg-blue-500/5'
+                    }`}
+                  >
+                    <span className="shrink-0">{sub.icon}</span>
+                    <span className="whitespace-nowrap">{sub.label}</span>
+                  </a>
+                );
+              })}
+            </div>
+          )}
+        </div>
       </nav>
 
       {/* Profile + Sign Out */}
@@ -291,6 +370,22 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
             {actions}
           </div>
         </header>
+
+        {/* ── Pinned Top-Bar Filters ── */}
+        {filters && (
+          <div
+            className="px-4 md:px-8 py-2.5 z-10 relative shrink-0 border-b"
+            style={{
+              background: 'linear-gradient(90deg, rgba(91,33,182,0.03) 0%, rgba(37,99,235,0.03) 52%, rgba(0,212,255,0.05) 100%), rgba(255,255,255,0.95)',
+              borderColor: 'rgba(37,99,235,0.12)',
+              backdropFilter: 'blur(16px)',
+            }}
+          >
+            <div className="max-w-[1600px] mx-auto">
+              {filters}
+            </div>
+          </div>
+        )}
 
         {/* ── Content ── */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-6 md:p-8 lg:p-10 custom-scrollbar relative"

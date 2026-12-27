@@ -172,6 +172,10 @@ def parse_clause(clause):
             return {key: {"$gte": val}}
         elif op is operator.le or op_name in ("le", "lte", "<=") or str(op).strip() == "<=":
             return {key: {"$lte": val}}
+        elif op_name in ("contains_op", "icontains_op", "contains", "icontains", "like_op", "ilike_op"):
+            import re
+            escaped = re.escape(str(val or ""))
+            return {key: {"$regex": escaped, "$options": "i"}}
         
     return {}
 

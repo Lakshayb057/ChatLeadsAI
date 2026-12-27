@@ -8,6 +8,7 @@ import {
   Phone, Mail, Key, MessageSquare, AlertCircle, Sparkles, Wifi
 } from 'lucide-react';
 import { useWebSocket } from '../../hooks/useWebSocket';
+import { TopBarActions, TopBarFilters } from '../HeaderContext';
 
 interface BulkLead {
   id: number;
@@ -265,60 +266,57 @@ export default function BulkDataPage() {
       animate={{ opacity: 1, y: 0 }}
       className="space-y-6 md:space-y-8 pb-20 font-sans"
     >
-      {/* Tabs */}
-      <div className="flex gap-2 p-1.5 rounded-2xl w-fit" style={{ background: 'var(--bg-deep)', border: '1px solid var(--border-subtle)' }}>
-        <button
-          onClick={() => {
-            setStatusTab('pending');
-            setSelectedIds([]);
-          }}
-          className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-300 ${
-            statusTab === 'pending'
-              ? 'bg-[var(--purple-mid)] text-white shadow-lg'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          Pending ({statusTab === 'pending' ? bulkLeads.length : '...'} Active)
-        </button>
-        <button
-          onClick={() => {
-            setStatusTab('added');
-            setSelectedIds([]);
-          }}
-          className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-widest transition-all duration-300 ${
-            statusTab === 'added'
-              ? 'bg-[var(--purple-mid)] text-white shadow-lg'
-              : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
-          }`}
-        >
-          Already Added
-        </button>
-      </div>
+      <TopBarActions>
+        <div className="flex gap-1.5 p-1 rounded-xl" style={{ background: 'rgba(255,255,255,0.85)', border: '1px solid var(--border-subtle)' }}>
+          <button
+            onClick={() => {
+              setStatusTab('pending');
+              setSelectedIds([]);
+            }}
+            className={`px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-[10px] md:text-xs font-black uppercase tracking-widest transition-all ${
+              statusTab === 'pending'
+                ? 'bg-[var(--purple-mid)] text-white shadow-sm'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Pending ({statusTab === 'pending' ? bulkLeads.length : '...'} Active)
+          </button>
+          <button
+            onClick={() => {
+              setStatusTab('added');
+              setSelectedIds([]);
+            }}
+            className={`px-3 md:px-4 py-1.5 md:py-2 rounded-lg text-[10px] md:text-xs font-black uppercase tracking-widest transition-all ${
+              statusTab === 'added'
+                ? 'bg-[var(--purple-mid)] text-white shadow-sm'
+                : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
+            }`}
+          >
+            Already Added
+          </button>
+        </div>
+      </TopBarActions>
 
-      {/* Filters & Actions Panel */}
-      <div className="flex flex-col lg:flex-row gap-4 lg:items-center justify-between">
-        {/* Left Side: Search and Session Filter */}
-        <div className="flex flex-col sm:flex-row gap-3 w-full lg:max-w-2xl">
-          {/* Search bar */}
+      <TopBarFilters>
+        <div className="flex flex-col sm:flex-row gap-2.5 items-stretch sm:items-center">
           <div className="relative flex-1">
-            <Search size={18} className="absolute left-4 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-ghost)' }} />
+            <Search size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--text-ghost)' }} />
             <input
               type="text"
               placeholder="Search by name, phone, email, ARN..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="input-dark w-full pl-12 pr-4 py-3 rounded-2xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+              className="input-dark w-full pl-10 pr-4 py-2.5 rounded-xl font-bold text-xs md:text-sm"
             />
           </div>
 
-          {/* Session filter */}
           <div className="relative sm:w-64">
-            <Wifi size={16} className="absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
+            <Wifi size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
             <select
               value={filterSession}
               onChange={(e) => setFilterSession(e.target.value)}
               className="hover:border-[var(--border-bright)] transition-colors text-xs font-bold"
-              style={{ ...selectStyle, paddingLeft: '2.5rem', paddingRight: '2rem', minHeight: '44px' }}
+              style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}
             >
               <option value="">All Sessions</option>
               {availableSessions.map((s) => (
@@ -329,8 +327,10 @@ export default function BulkDataPage() {
             </select>
           </div>
         </div>
+      </TopBarFilters>
 
-        {/* Right Side: Batch Actions */}
+      {/* Batch Actions Panel */}
+      <div className="flex flex-col lg:flex-row gap-4 lg:items-center justify-end">
         <AnimatePresence>
           {selectedIds.length > 0 && (
             <motion.div

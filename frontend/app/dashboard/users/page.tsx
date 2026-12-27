@@ -355,13 +355,13 @@ export default function CompaniesPage() {
         )}
       </div>
 
-      {/* Slide Up Modal Container */}
+      {/* Right Side Drawer */}
       {modalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center px-4 animate-fade-in">
-          <div className="absolute inset-0 bg-black/35 backdrop-blur-sm" onClick={() => setModalOpen(false)} />
+        <div className="fixed inset-0 z-50 flex justify-end p-0">
+          <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={() => setModalOpen(false)} />
           
-          <div className="glass-card rounded-3xl w-full max-w-lg p-8 relative z-10 animate-slide-up space-y-6"
-            style={{ border: '1px solid var(--border-bright)', boxShadow: 'var(--glow-purple)' }}>
+          <div className="w-full sm:max-w-lg h-full p-6 md:p-8 relative z-10 overflow-y-auto custom-scrollbar shadow-2xl space-y-6"
+            style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}>
             
             {/* Modal Header */}
             <div>

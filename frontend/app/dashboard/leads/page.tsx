@@ -9,7 +9,7 @@ import {
   Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet
 } from 'lucide-react';
 import { useWebSocket } from '../../hooks/useWebSocket';
-import { TopBarActions } from '../HeaderContext';
+import { TopBarActions, TopBarFilters } from '../HeaderContext';
 
 interface Lead {
   id: number;
@@ -526,19 +526,15 @@ export default function LeadsPage() {
 
         {/* ── Export Modal ── */}
         {showExportModal && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-end md:items-center justify-center p-0 md:p-6 overflow-y-auto"
-            style={{ background: 'rgba(17,11,41,0.6)', backdropFilter: 'blur(16px)' }}>
-            <motion.div 
-              initial={{ y: "100%", scale: 0.9 }}
-              animate={{ y: 0, scale: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="w-full md:max-w-lg rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-10 space-y-6 max-h-[85vh] md:max-h-[calc(100vh-3rem)] overflow-y-auto custom-scrollbar shadow-2xl"
-              style={{ background: 'var(--bg-deep)', border: '1px solid var(--border-bright)', boxShadow: '0 0 40px rgba(109, 40, 217, 0.15)' }}>
+          <div
+            className="fixed inset-0 z-[110] flex justify-end p-0"
+            style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}
+            onClick={() => setShowExportModal(false)}>
+            <div
+              className="w-full sm:max-w-lg h-full p-6 md:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl flex flex-col justify-between"
+              style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}
+              onClick={e => e.stopPropagation()}>
+              <div className="space-y-6">
               <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mx-auto"
                 style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-glow)' }}>
                 <Download size={24} className="md:w-7 md:h-7 text-[var(--purple-mid)]" />
@@ -575,36 +571,32 @@ export default function LeadsPage() {
                   </label>
                 ))}
               </div>
-              <div className="flex flex-col sm:flex-row gap-3 pt-2">
+              </div>
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
                 <button onClick={() => setShowExportModal(false)}
                   className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-opacity-80 transition-all"
                   style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
                   Cancel
                 </button>
                 <button onClick={handleExport}
-                  className="btn-primary flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-xs uppercase tracking-widest hover:scale-105 active:scale-95 transition-all">
+                  className="btn-primary flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-xs uppercase tracking-widest transition-all">
                   Download XLSX
                 </button>
               </div>
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
 
         {/* ── Excel Upload Modal ── */}
         {showUploadModal && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-end md:items-center justify-center p-0 md:p-6 overflow-y-auto"
-            style={{ background: 'rgba(17,11,41,0.6)', backdropFilter: 'blur(16px)' }}>
-            <motion.div 
-              initial={{ y: "100%", scale: 0.9 }}
-              animate={{ y: 0, scale: 1 }}
-              exit={{ y: "100%", opacity: 0 }}
-              transition={{ type: "spring", damping: 25, stiffness: 200 }}
-              className="w-full md:max-w-xl rounded-t-[2.5rem] md:rounded-[2.5rem] p-6 md:p-10 space-y-6 max-h-[90vh] md:max-h-[calc(100vh-3rem)] overflow-y-auto custom-scrollbar shadow-2xl"
-              style={{ background: 'var(--bg-deep)', border: '1px solid var(--border-bright)', boxShadow: '0 0 40px rgba(109, 40, 217, 0.15)' }}>
+          <div
+            className="fixed inset-0 z-[110] flex justify-end p-0"
+            style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}
+            onClick={() => setShowUploadModal(false)}>
+            <div
+              className="w-full sm:max-w-xl h-full p-6 md:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl"
+              style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}
+              onClick={e => e.stopPropagation()}>
               
               <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mx-auto"
                 style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-glow)' }}>
@@ -753,8 +745,8 @@ export default function LeadsPage() {
                   </div>
                 </>
               )}
-            </motion.div>
-          </motion.div>
+            </div>
+          </div>
         )}
       </AnimatePresence>
 
@@ -816,64 +808,57 @@ export default function LeadsPage() {
         </motion.div>
       )}
 
-      {/* ── Search & Filter ── */}
-      <motion.div 
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-        className="glass-card rounded-xl md:rounded-2xl p-3 md:p-4 flex flex-col lg:flex-row gap-3"
-      >
-        <div className="relative flex-1 w-full group">
-          <Search className="absolute left-4 md:left-5 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-[var(--purple-mid)] w-4 h-4 md:w-[18px] md:h-[18px]"
-            style={{ color: 'var(--text-ghost)' }} />
-          <input type="text" placeholder="Search by name, email, mobile..."
-            value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
-            className="input-dark w-full pl-10 md:pl-14 pr-4 md:pr-6 py-3 md:py-4 rounded-lg md:rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]" />
-        </div>
-        <div className="flex flex-col sm:flex-row flex-wrap gap-2 md:gap-3 w-full lg:w-auto">
-          {/* Session filter — dynamic from API */}
-          <div className="relative flex-1 min-w-0 sm:min-w-[150px]">
-            <Wifi size={14} className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 pointer-events-none w-3 h-3 md:w-[14px] md:h-[14px]" style={{ color: 'var(--text-ghost)' }} />
-            <select value={filterSession} onChange={e => setFilterSession(e.target.value)}
-              className="hover:border-[var(--border-bright)] transition-colors text-xs md:text-sm"
-              style={{ ...selectStyle, paddingLeft: '2rem', paddingRight: '1rem', height: '100%', minHeight: '44px' }}>
-              <option value="">All Sessions</option>
-              {availableSessions.map(s => (
-                <option key={s.session_id} value={s.session_id}>
-                  {s.session_id.replace(/_/g, ' ')}{s.owner_company ? ` — ${s.owner_company}` : ''}
-                </option>
-              ))}
-            </select>
+      <TopBarFilters>
+        <div className="flex flex-col lg:flex-row gap-2.5 items-stretch lg:items-center">
+          <div className="relative flex-1 min-w-0 group">
+            <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-[var(--purple-mid)] w-4 h-4"
+              style={{ color: 'var(--text-ghost)' }} />
+            <input type="text" placeholder="Search by name, email, mobile..."
+              value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
+              className="input-dark w-full pl-10 pr-4 py-2.5 rounded-xl font-bold text-xs md:text-sm" />
           </div>
-
-          {/* Excel Sync Status filter */}
-          <div className="relative flex-1 min-w-0 sm:min-w-[150px]">
-            <FileSpreadsheet size={14} className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 pointer-events-none w-3 h-3 md:w-[14px] md:h-[14px]" style={{ color: 'var(--text-ghost)' }} />
-            <select value={filterExcelSync} onChange={e => setFilterExcelSync(e.target.value)}
-              className="hover:border-[var(--border-bright)] transition-colors text-xs md:text-sm"
-              style={{ ...selectStyle, paddingLeft: '2rem', paddingRight: '1rem', height: '100%', minHeight: '44px' }}>
-              <option value="">All Sync Status</option>
-              <option value="synced">Synced Only</option>
-              <option value="not_synced">Not Synced Only</option>
-            </select>
-          </div>
-
-          {/* Company filter — superadmin only */}
-          {isSuperAdmin && (
-            <div className="relative flex-1 min-w-0 sm:min-w-[150px]">
-              <Briefcase size={14} className="absolute left-3 md:left-4 top-1/2 -translate-y-1/2 pointer-events-none w-3 h-3 md:w-[14px] md:h-[14px]" style={{ color: 'var(--text-ghost)' }} />
-              <select value={filterCompany} onChange={e => setFilterCompany(e.target.value)}
-                className="hover:border-[var(--border-bright)] transition-colors text-xs md:text-sm"
-                style={{ ...selectStyle, paddingLeft: '2rem', paddingRight: '1rem', height: '100%', minHeight: '44px' }}>
-                <option value="">All Companies</option>
-                {uniqueCompanies.map(c => (
-                  <option key={c} value={c}>{c}</option>
+          <div className="flex flex-col sm:flex-row flex-wrap gap-2 w-full lg:w-auto">
+            <div className="relative flex-1 min-w-0 sm:min-w-[160px]">
+              <Wifi size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
+              <select value={filterSession} onChange={e => setFilterSession(e.target.value)}
+                className="hover:border-[var(--border-bright)] transition-colors text-xs"
+                style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}>
+                <option value="">All Sessions</option>
+                {availableSessions.map(s => (
+                  <option key={s.session_id} value={s.session_id}>
+                    {s.session_id.replace(/_/g, ' ')}{s.owner_company ? ` — ${s.owner_company}` : ''}
+                  </option>
                 ))}
               </select>
             </div>
-          )}
+
+            <div className="relative flex-1 min-w-0 sm:min-w-[155px]">
+              <FileSpreadsheet size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
+              <select value={filterExcelSync} onChange={e => setFilterExcelSync(e.target.value)}
+                className="hover:border-[var(--border-bright)] transition-colors text-xs"
+                style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}>
+                <option value="">All Sync Status</option>
+                <option value="synced">Synced Only</option>
+                <option value="not_synced">Not Synced Only</option>
+              </select>
+            </div>
+
+            {isSuperAdmin && (
+              <div className="relative flex-1 min-w-0 sm:min-w-[155px]">
+                <Briefcase size={14} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
+                <select value={filterCompany} onChange={e => setFilterCompany(e.target.value)}
+                  className="hover:border-[var(--border-bright)] transition-colors text-xs"
+                  style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}>
+                  <option value="">All Companies</option>
+                  {uniqueCompanies.map(c => (
+                    <option key={c} value={c}>{c}</option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
         </div>
-      </motion.div>
+      </TopBarFilters>
 
       {/* ── Leads List ── */}
       {loading ? (
@@ -1029,22 +1014,15 @@ export default function LeadsPage() {
 }
 
 const Modal = ({ children }: { children: React.ReactNode }) => (
-  <motion.div 
-    initial={{ opacity: 0 }}
-    animate={{ opacity: 1 }}
-    exit={{ opacity: 0 }}
-    className="fixed inset-0 z-[100] flex items-end md:items-center justify-center p-0 md:p-6 overflow-y-auto"
-    style={{ background: 'rgba(17,11,41,0.6)', backdropFilter: 'blur(16px)' }}>
-    <motion.div 
-      initial={{ y: "100%", scale: 0.9 }}
-      animate={{ y: 0, scale: 1 }}
-      exit={{ y: "100%", opacity: 0 }}
-      transition={{ type: "spring", damping: 25, stiffness: 200 }}
-      className="w-full md:max-w-md rounded-t-[2.5rem] md:rounded-[2.5rem] p-8 md:p-10 space-y-6 max-h-[85vh] md:max-h-[calc(100vh-3rem)] overflow-y-auto custom-scrollbar shadow-2xl"
-      style={{ background: 'var(--bg-deep)', border: '1px solid var(--border-bright)', boxShadow: '0 0 40px rgba(109, 40, 217, 0.15)' }}>
+  <div
+    className="fixed inset-0 z-[100] flex justify-end p-0"
+    style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}>
+    <div
+      className="w-full sm:max-w-md h-full p-6 md:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl"
+      style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}>
       {children}
-    </motion.div>
-  </motion.div>
+    </div>
+  </div>
 );
 
 function LeadCard({ lead, index, isSuperAdmin, onDelete, onEdit }: {
