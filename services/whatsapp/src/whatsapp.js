@@ -11,18 +11,25 @@ const axios = require("axios");
 const { Boom } = require("@hapi/boom");
 const fs = require("fs");
 const path = require("path");
+const { useMongoDBAuthState, clearMongoAuth, getMongoUri } = require("./mongoAuth");
 
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://localhost:8000').replace(/\/$/, '');
 
 async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
   const authPath = path.join(__dirname, `../auth/${sessionId}`);
-  
-  // Ensure auth directory exists
-  if (!fs.existsSync(authPath)) {
-    fs.mkdirSync(authPath, { recursive: true });
+  const useMongo = Boolean(getMongoUri());
+
+  let state, saveCreds;
+  if (useMongo) {
+    console.log(`[${sessionId}] Using MongoDB auth state (persistent across restarts)`);
+    ({ state, saveCreds } = await useMongoDBAuthState(sessionId));
+  } else {
+    if (!fs.existsSync(authPath)) {
+      fs.mkdirSync(authPath, { recursive: true });
+    }
+    ({ state, saveCreds } = await useMultiFileAuthState(authPath));
   }
 
-  const { state, saveCreds } = await useMultiFileAuthState(authPath);
   const { version, isLatest } = await fetchLatestBaileysVersion();
   
   console.log(`[${sessionId}] Starting WA v${version.join('.')}`);
@@ -64,6 +71,9 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
       
       if (isLoggedOut) {
         console.log(`[${sessionId}] ❌ Session Expired/Logged Out. Purging auth...`);
+        if (useMongo) {
+          await clearMongoAuth(sessionId);
+        }
         if (fs.existsSync(authPath)) fs.rmSync(authPath, { recursive: true, force: true });
         if (onStatusChange) onStatusChange('disconnected');
       } 

@@ -14,6 +14,7 @@ const express = require('express');
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
+const { clearMongoAuth } = require('./mongoAuth');
 
 const sessions = new Map(); // Store active socket instances
 const startingSessions = new Set(); // Guard against race conditions
@@ -192,7 +193,8 @@ app.post('/sessions/stop', async (req, res) => {
       sessions.delete(session_id);
     }
 
-    // 2. Shred the authentication vault
+    // 2. Shred the authentication vault (MongoDB + any local fallback)
+    await clearMongoAuth(session_id);
     if (fs.existsSync(authPath)) {
       console.log(`[${session_id}] 🗑️ Shredding local auth vault...`);
       fs.rmSync(authPath, { recursive: true, force: true });
@@ -212,6 +214,7 @@ app.post('/logout', async (req, res) => {
   if (sock) {
     try {
       await sock.logout();
+      await clearMongoAuth(targetId);
       sessions.delete(targetId);
       res.json({ status: "success" });
     } catch (e) {

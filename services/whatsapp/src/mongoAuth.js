@@ -1,0 +1,135 @@
+const { MongoClient } = require("mongodb");
+const { initAuthCreds, BufferJSON, proto } = require("@whiskeysockets/baileys");
+
+let clientPromise = null;
+let collectionPromise = null;
+
+function getMongoUri() {
+  return (process.env.MONGODB_URI || process.env.DATABASE_URL || "").trim();
+}
+
+async function getAuthCollection() {
+  if (collectionPromise) return collectionPromise;
+
+  collectionPromise = (async () => {
+    const uri = getMongoUri();
+    if (!uri) {
+      throw new Error("MONGODB_URI or DATABASE_URL is not set");
+    }
+
+    if (!clientPromise) {
+      const client = new MongoClient(uri);
+      clientPromise = client.connect();
+    }
+
+    const client = await clientPromise;
+    let dbName = "chatleads";
+    if (uri.includes("mongodb.net/")) {
+      const afterHost = uri.split("mongodb.net/")[1].split("?")[0].replace(/^\/+|\/+$/g, "");
+      if (afterHost) dbName = afterHost;
+    }
+
+    const col = client.db(dbName).collection("wa_auth");
+    await col.createIndex({ sessionId: 1 });
+    return col;
+  })();
+
+  return collectionPromise;
+}
+
+async function useMongoDBAuthState(sessionId) {
+  const col = await getAuthCollection();
+
+  const readData = async (id) => {
+    const doc = await col.findOne({ _id: `${sessionId}:${id}` });
+    if (!doc || !doc.data) return null;
+    return JSON.parse(doc.data, BufferJSON.reviver);
+  };
+
+  const writeData = async (id, data) => {
+    const serialized = JSON.stringify(data, BufferJSON.replacer);
+    await col.replaceOne(
+      { _id: `${sessionId}:${id}` },
+      { _id: `${sessionId}:${id}`, sessionId, data: serialized, updatedAt: new Date() },
+      { upsert: true }
+    );
+  };
+
+  const creds = (await readData("creds")) || initAuthCreds();
+
+  return {
+    state: {
+      creds,
+      keys: {
+        get: async (type, ids) => {
+          const data = {};
+          if (!ids || ids.length === 0) return data;
+
+          const docIds = ids.map((id) => `${sessionId}:${type}-${id}`);
+          const docs = await col.find({ _id: { $in: docIds } }).toArray();
+          const byId = new Map(docs.map((d) => [d._id, d.data]));
+
+          for (const id of ids) {
+            const raw = byId.get(`${sessionId}:${type}-${id}`);
+            let value = raw ? JSON.parse(raw, BufferJSON.reviver) : null;
+            if (type === "app-state-sync-key" && value) {
+              value = proto.Message.AppStateSyncKeyData.fromObject(value);
+            }
+            data[id] = value;
+          }
+          return data;
+        },
+        set: async (data) => {
+          const ops = [];
+          for (const category of Object.keys(data)) {
+            for (const id of Object.keys(data[category])) {
+              const value = data[category][id];
+              const docId = `${sessionId}:${category}-${id}`;
+              if (value) {
+                ops.push({
+                  replaceOne: {
+                    filter: { _id: docId },
+                    replacement: {
+                      _id: docId,
+                      sessionId,
+                      data: JSON.stringify(value, BufferJSON.replacer),
+                      updatedAt: new Date(),
+                    },
+                    upsert: true,
+                  },
+                });
+              } else {
+                ops.push({
+                  deleteOne: { filter: { _id: docId } },
+                });
+              }
+            }
+          }
+          if (ops.length > 0) {
+            await col.bulkWrite(ops, { ordered: false });
+          }
+        },
+      },
+    },
+    saveCreds: async () => {
+      await writeData("creds", creds);
+    },
+  };
+}
+
+async function clearMongoAuth(sessionId) {
+  try {
+    if (!getMongoUri()) return;
+    const col = await getAuthCollection();
+    const res = await col.deleteMany({ sessionId });
+    console.log(`[${sessionId}] 🗑️ Cleared ${res.deletedCount} MongoDB auth record(s).`);
+  } catch (err) {
+    console.error(`[${sessionId}] ⚠️ Failed to clear MongoDB auth:`, err.message);
+  }
+}
+
+module.exports = {
+  useMongoDBAuthState,
+  clearMongoAuth,
+  getMongoUri,
+};
