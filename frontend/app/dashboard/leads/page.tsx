@@ -893,7 +893,8 @@ export default function LeadsPage() {
                 <img
                   src={viewLead.utr_image_url}
                   alt="UTR Proof"
-                  className="w-full max-h-64 object-contain rounded-xl border bg-white"
+                  referrerPolicy="no-referrer"
+                  className="w-full h-auto object-contain rounded-xl border bg-white"
                   style={{ borderColor: 'var(--border-subtle)' }}
                 />
               </div>
@@ -1255,10 +1256,10 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
       style={{ border: '1px solid var(--border-subtle)' }}
     >
       <div className="p-4 md:p-6 relative">
-        <div className="flex flex-col xl:flex-row gap-4 md:gap-6 items-start xl:items-center">
+        <div className="flex flex-col xl:flex-row gap-4 md:gap-5 items-start xl:items-center">
 
           {/* 1. Name + Company (no profile logo) */}
-          <div className="w-full xl:w-56 shrink-0 min-w-0">
+          <div className="w-full xl:w-48 shrink-0 min-w-0">
             <h3 className="text-lg md:text-xl font-black text-[var(--text-primary)] tracking-tight break-words leading-snug">
               {lead.extracted_name || 'Anonymous Lead'}
             </h3>
@@ -1275,8 +1276,8 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
             )}
           </div>
 
-          {/* 2. Contact Info in 2x2 Grid (wider & larger text with bold labels) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 w-full xl:flex-1 min-w-0 xl:border-l xl:pl-6" style={{ borderColor: 'var(--border-subtle)' }}>
+          {/* 2. Contact Info in 2x2 Grid (balanced spacing) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 w-full xl:w-[440px] shrink-0 xl:border-l xl:pl-5" style={{ borderColor: 'var(--border-subtle)' }}>
             <div className="flex items-center gap-2.5 min-w-0">
               <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
@@ -1330,7 +1331,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
           </div>
 
           {/* 3. Compact Remarks Textarea + Stacked Save & View UTR Image Buttons */}
-          <div className="w-full xl:w-[360px] shrink-0 xl:border-l xl:pl-6 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+          <div className="w-full xl:flex-1 min-w-0 xl:border-l xl:pl-5 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
             {!lead.excel_updated ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -1352,7 +1353,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                     disabled={isSaving}
                     className="input-dark flex-1 min-w-0 px-3 py-2 rounded-xl font-bold text-xs resize-none disabled:opacity-50"
                   />
-                  <div className="flex flex-col justify-center gap-1.5 shrink-0 w-36">
+                  <div className="flex flex-col justify-center gap-1.5 shrink-0 w-40">
                     <button
                       onClick={handleSaveRemark}
                       disabled={isSaving || localRemark === (lead.remarks || '')}
