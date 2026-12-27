@@ -79,8 +79,8 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
         - If found, extract the full numeric/alphanumeric ARN/UTR. If not found, return "absent".
         
         RULES FOR PAYMENT & APPLICATION STATUS EXTRACTION:
-        - Carefully scan any text in the image or message for **Payment / Transaction Status** (e.g., "Paid", "Payment Successful", "Transaction Successful", "Success", "Completed", "Pending", "Processing", "Failed", "Declined", "Refunded") and normalize to a short clear label (e.g., "Paid", "Success", "Pending", "Failed") or "absent" if not mentioned.
-        - Carefully scan any text in the image or message for **Application Status** (e.g., "Approved", "Submitted", "In Progress", "Under Review", "Pending", "Verified", "Completed", "Rejected", "Declined") and normalize to a short clear label or "absent" if not mentioned.
+        - Carefully scan any text in the image or message for **Payment / Transaction Status** (e.g., "Paid", "Payment Successful", "Transaction Successful", "Success", "Completed", "Pending", "Processing", "Failed", "Declined", "Refunded") and copy the **exact verbatim status text** as written on the image/message without normalizing, filtering, or rewriting it, or "absent" if not mentioned.
+        - Carefully scan any text in the image or message for **Application Status** (e.g., "Approved", "Submitted", "In Progress", "Under Review", "Pending", "Thank You for Applying", "Application Received", "Verified", "Completed", "Rejected", "Declined") and copy the **exact verbatim status text** as written on the image/message without normalizing, filtering, or rewriting it, or "absent" if not mentioned.
 
         RULES FOR NAME EXTRACTION:
         - The name MUST be a real person's name or a business owner's name.

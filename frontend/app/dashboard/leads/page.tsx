@@ -827,7 +827,7 @@ export default function LeadsPage() {
                 <p className="font-black text-[#2563eb]">{viewLead.arn || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
-                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Application Status</p>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Status</p>
                 <p className="font-bold text-[var(--text-primary)]">{viewLead.application_status || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
@@ -1312,7 +1312,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                 <ShieldCheck size={14} />
               </div>
               <span className="text-sm truncate" style={{ color: lead.application_status ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
-                <strong className="font-black">Application:</strong>{' '}
+                <strong className="font-black">Status:</strong>{' '}
                 <span className="font-bold">{lead.application_status || '—'}</span>
               </span>
             </div>
