@@ -94,7 +94,7 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
       // Deep Handshake: Verify session is actually ready
       setTimeout(async () => {
         try {
-          await axios.post(`${BACKEND_URL}/sessions/update-qr`, {
+          await postWithRetry(`${BACKEND_URL}/sessions/update-qr`, {
             session_id: sessionId,
             qr_code: "",
             status: "connected"
