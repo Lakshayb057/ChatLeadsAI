@@ -846,6 +846,28 @@ export default function LeadsPage() {
               </div>
             </div>
 
+            <div className="p-4 rounded-2xl border space-y-3" style={{ background: 'rgba(37,99,235,0.04)', borderColor: 'rgba(37,99,235,0.16)' }}>
+              <p className="text-[9px] font-black uppercase tracking-widest text-[#2563eb]">Company &amp; Capture Source</p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Company</p>
+                  <p className="font-black text-[var(--text-primary)]">{viewLead.owner_company || viewLead.company || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Captured From Device</p>
+                  <p className="font-black text-[#2563eb] uppercase">{viewLead.session_id?.replace(/_/g, ' ') || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Account Admin</p>
+                  <p className="font-bold text-[var(--text-primary)]">{viewLead.owner_name || '—'}</p>
+                </div>
+                <div>
+                  <p className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Admin Email</p>
+                  <p className="font-bold text-[var(--text-primary)] break-all">{viewLead.owner_email || '—'}</p>
+                </div>
+              </div>
+            </div>
+
             {viewLead.source_message && (
               <div className="p-4 rounded-2xl border space-y-1.5" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest text-[#2563eb]">Captured Message</p>
@@ -1236,76 +1258,79 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
         <div className="flex flex-col xl:flex-row gap-4 md:gap-6 items-start xl:items-center">
 
           {/* 1. Name + Company (no profile logo) */}
-          <div className="w-full xl:w-44 shrink-0 min-w-0">
-            <h3 className="text-base md:text-lg font-black text-[var(--text-primary)] tracking-tight truncate">
+          <div className="w-full xl:w-56 shrink-0 min-w-0">
+            <h3 className="text-lg md:text-xl font-black text-[var(--text-primary)] tracking-tight break-words leading-snug">
               {lead.extracted_name || 'Anonymous Lead'}
             </h3>
             {lead.company && (
-              <div className="flex items-center gap-1.5 mt-0.5">
-                <Building2 size={11} style={{ color: 'var(--text-ghost)' }} />
-                <p className="text-[11px] font-bold truncate" style={{ color: 'var(--text-secondary)' }}>{lead.company}</p>
+              <div className="flex items-center gap-1.5 mt-1">
+                <Building2 size={12} style={{ color: 'var(--text-ghost)' }} />
+                <p className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>{lead.company}</p>
               </div>
             )}
             {lead.excel_updated && (
-              <span className="inline-block mt-1 text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-2 py-0.5 rounded-full border border-emerald-500/20">
+              <span className="inline-block mt-1.5 text-[9px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-600 px-2.5 py-0.5 rounded-full border border-emerald-500/20">
                 Excel Synced
               </span>
             )}
           </div>
 
-          {/* 2. Contact Info in 2x2 Grid (Email, Mobile, ARN, Application, Payment) */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-5 gap-y-2.5 w-full xl:w-[360px] shrink-0 xl:border-l xl:pl-5" style={{ borderColor: 'var(--border-subtle)' }}>
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+          {/* 2. Contact Info in 2x2 Grid (wider & larger text with bold labels) */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-6 gap-y-3 w-full xl:flex-1 min-w-0 xl:border-l xl:pl-6" style={{ borderColor: 'var(--border-subtle)' }}>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <Mail size={13} />
+                <Mail size={14} />
               </div>
-              <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }} title={lead.email || ''}>
+              <span className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }} title={lead.email || ''}>
                 {lead.email || 'no-email@detected.ai'}
               </span>
             </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <Phone size={13} />
+                <Phone size={14} />
               </div>
-              <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
+              <span className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
                 {lead.mobile || 'Unknown Frequency'}
               </span>
             </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <Hash size={13} />
+                <Hash size={14} />
               </div>
-              <span className="text-xs font-black truncate" style={{ color: lead.arn ? 'var(--purple-mid)' : 'var(--text-ghost)' }}>
-                {lead.arn ? `ARN: ${lead.arn}` : 'ARN: —'}
+              <span className="text-sm truncate" style={{ color: lead.arn ? 'var(--purple-mid)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">ARN:</strong>{' '}
+                <span className="font-bold">{lead.arn || '—'}</span>
               </span>
             </div>
-            <div className="flex items-center gap-2 min-w-0">
-              <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                 style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <ShieldCheck size={13} />
+                <ShieldCheck size={14} />
               </div>
-              <span className="text-xs font-bold truncate" style={{ color: lead.application_status ? 'var(--text-secondary)' : 'var(--text-ghost)' }}>
-                {lead.application_status ? `Application: ${lead.application_status}` : 'Application: —'}
+              <span className="text-sm truncate" style={{ color: lead.application_status ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">Application:</strong>{' '}
+                <span className="font-bold">{lead.application_status || '—'}</span>
               </span>
             </div>
             {lead.payment_status && (
-              <div className="flex items-center gap-2 min-w-0 sm:col-span-2">
-                <div className="w-7 h-7 rounded-lg flex items-center justify-center shrink-0"
+              <div className="flex items-center gap-2.5 min-w-0 sm:col-span-2">
+                <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
                   style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                  <Zap size={13} />
+                  <Zap size={14} />
                 </div>
-                <span className="text-xs font-bold truncate" style={{ color: 'var(--text-secondary)' }}>
-                  Payment: {lead.payment_status}
+                <span className="text-sm truncate" style={{ color: 'var(--text-primary)' }}>
+                  <strong className="font-black">Payment:</strong>{' '}
+                  <span className="font-bold">{lead.payment_status}</span>
                 </span>
               </div>
             )}
           </div>
 
-          {/* 3. Remarks Textarea + Stacked Save & View UTR Image Buttons */}
-          <div className="flex-1 w-full min-w-0 xl:border-l xl:pl-5 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
+          {/* 3. Compact Remarks Textarea + Stacked Save & View UTR Image Buttons */}
+          <div className="w-full xl:w-[360px] shrink-0 xl:border-l xl:pl-6 space-y-1.5" style={{ borderColor: 'var(--border-subtle)' }}>
             {!lead.excel_updated ? (
               <>
                 <div className="flex items-center justify-between gap-2">
@@ -1318,20 +1343,20 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                     </span>
                   )}
                 </div>
-                <div className="flex items-stretch gap-2.5">
+                <div className="flex items-stretch gap-2">
                   <textarea
                     rows={2}
                     value={localRemark}
                     onChange={e => setLocalRemark(e.target.value)}
                     placeholder="Enter remarks..."
                     disabled={isSaving}
-                    className="input-dark flex-1 min-w-[140px] px-3.5 py-2 rounded-xl font-bold text-xs resize-none disabled:opacity-50"
+                    className="input-dark flex-1 min-w-0 px-3 py-2 rounded-xl font-bold text-xs resize-none disabled:opacity-50"
                   />
                   <div className="flex flex-col justify-center gap-1.5 shrink-0 w-36">
                     <button
                       onClick={handleSaveRemark}
                       disabled={isSaving || localRemark === (lead.remarks || '')}
-                      className="btn-primary w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                      className="btn-primary w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 disabled:opacity-50 cursor-pointer whitespace-nowrap"
                     >
                       <Check size={12} /> Save
                     </button>
@@ -1340,7 +1365,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                         href={lead.utr_image_url}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors"
+                        className="w-full px-3 py-2 rounded-xl font-black text-[10px] uppercase tracking-wider flex items-center justify-center gap-1.5 transition-colors whitespace-nowrap"
                         style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: '#2563eb' }}
                       >
                         <ExternalLink size={12} /> View UTR Image
