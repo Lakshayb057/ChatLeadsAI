@@ -269,6 +269,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             row_utr_url = await upload_utr_image(image_bytes)
                         l_pay = lead.get("payment_status", "absent")
                         l_app = lead.get("application_status", "absent")
+                        l_pan = lead.get("pan_number", "absent")
+                        l_dob = lead.get("dob", "absent")
+                        l_city = lead.get("city", "absent")
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -279,6 +282,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             "mobile": l_mobile if l_mobile != "absent" else None,
                             "email": l_email if l_email != "absent" else None,
                             "arn": l_arn if l_arn != "absent" else None,
+                            "pan_number": l_pan if l_pan != "absent" else None,
+                            "dob": l_dob if l_dob != "absent" else None,
+                            "city": l_city if l_city != "absent" else None,
                             "utr_image_url": row_utr_url,
                             "payment_status": l_pay if l_pay != "absent" else None,
                             "application_status": l_app if l_app != "absent" else None,
@@ -316,12 +322,15 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             mobile = extracted.get('mobile', 'absent') if allow_mobile else 'absent'
             email = extracted.get('email', 'absent') if allow_email else 'absent'
             arn = extracted.get('arn', 'absent') if allow_arn else 'absent'
+            pan_number = extracted.get('pan_number', 'absent')
+            dob = extracted.get('dob', 'absent')
+            city = extracted.get('city', 'absent')
             
             if arn != 'absent' and arn:
                 arn = auto_correct_arn_ocr(arn)
                 arn = match_and_correct_arn(arn, all_db_arns)
             
-            print(f"📊 Extracted from THIS message - Name: {name}, Mobile: {mobile}, Email: {email}, ARN: {arn}")
+            print(f"📊 Extracted from THIS message - Name: {name}, Mobile: {mobile}, Email: {email}, ARN: {arn}, PAN: {pan_number}, DOB: {dob}, City: {city}")
             
             # 4. Validate and Sanitize extracted data
             # Rule 1: A valid lead MUST contain contact details (either mobile OR email).
@@ -404,6 +413,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                 "mobile": mobile if mobile != "absent" else None,
                 "email": email if email != "absent" else None,
                 "arn": arn if arn != "absent" else None,
+                "pan_number": pan_number if pan_number != "absent" else None,
+                "dob": dob if dob != "absent" else None,
+                "city": city if city != "absent" else None,
                 "utr_image_url": utr_image_url,
                 "payment_status": payment_status if payment_status != "absent" else None,
                 "application_status": application_status if application_status != "absent" else None,
@@ -441,6 +453,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         "mobile": contact_data['mobile'],
                         "email": contact_data['email'],
                         "arn": contact_data['arn'],
+                        "pan_number": contact_data['pan_number'],
+                        "dob": contact_data['dob'],
+                        "city": contact_data['city'],
                         "utr_image_url": contact.utr_image_url,
                         "payment_status": contact.payment_status,
                         "application_status": contact.application_status,

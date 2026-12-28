@@ -16,6 +16,7 @@ import re
 import time
 import asyncio
 import random
+from datetime import datetime
 from typing import Optional, Dict, List
 from dotenv import load_dotenv
 from PIL import Image, ImageEnhance, ImageFilter
@@ -47,6 +48,100 @@ def auto_correct_arn_ocr(arn_str: str) -> str:
             corrected.append(c)
             
     return "".join(corrected)
+
+
+PAN_REGEX = re.compile(r'^[A-Z]{5}[0-9]{4}[A-Z]$')
+PAN_SEARCH_REGEX = re.compile(r'\b([A-Za-z]{5}[0-9]{4}[A-Za-z])\b')
+
+DOB_FORMATS = [
+    "%d/%m/%Y", "%d-%m-%Y", "%d.%m.%Y",
+    "%Y-%m-%d", "%Y/%m/%d", "%Y.%m.%d",
+    "%d %b %Y", "%d-%b-%Y", "%d %B %Y", "%d-%B-%Y",
+    "%b %d, %Y", "%B %d, %Y",
+    "%d/%m/%y", "%d-%m-%y", "%d.%m.%y",
+]
+
+DOB_SEARCH_PATTERNS = [
+    r'\b\d{1,2}[\/\-.]\d{1,2}[\/\-.]\d{2,4}\b',
+    r'\b\d{4}[\/\-.]\d{1,2}[\/\-.]\d{1,2}\b',
+    r'\b\d{1,2}[\s\-]+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*[\s\-]+\d{2,4}\b',
+    r'\b(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Sept|Oct|Nov|Dec)[a-z]*\s+\d{1,2},?\s+\d{4}\b',
+]
+
+CITY_BLACKLIST = {
+    "absent", "na", "n/a", "none", "null", "unknown", "nil", "city", "address",
+    "digilocker", "kyc", "vkyc", "aadhaar", "aadhar", "pan", "india", "sbi",
+    "sbicard", "hdfc", "icici", "axis", "kotak", "pending", "approved",
+    "rejected", "success", "failed", "completed", "validating", "application"
+}
+
+
+def validate_and_normalize_pan(pan_str: Optional[str]) -> str:
+    if not pan_str or str(pan_str).strip().lower() in {"nan", "none", "null", "absent", "na", ""}:
+        return "absent"
+    cleaned = re.sub(r'[\s\-:]', '', str(pan_str)).upper()
+    if PAN_REGEX.match(cleaned):
+        return cleaned
+    match = PAN_SEARCH_REGEX.search(str(pan_str))
+    if match:
+        return match.group(1).upper()
+    return "absent"
+
+
+def extract_pan_from_text(text: Optional[str]) -> str:
+    if not text:
+        return "absent"
+    match = PAN_SEARCH_REGEX.search(text)
+    if match:
+        return match.group(1).upper()
+    return "absent"
+
+
+def validate_and_normalize_dob(dob_str: Optional[str]) -> str:
+    if not dob_str or str(dob_str).strip().lower() in {"nan", "none", "null", "absent", "na", ""}:
+        return "absent"
+    raw = re.sub(r'(?i)\b(?:dob|d\.o\.b|date\s*of\s*birth|birth\s*date)\b[:\-\s]*', '', str(dob_str)).strip()
+    raw = re.sub(r'\s+', ' ', raw)
+    max_birth_year = datetime.now().year - 10
+
+    for fmt in DOB_FORMATS:
+        try:
+            dt = datetime.strptime(raw, fmt)
+            # Fix 2-digit year pivot if needed (e.g. '65' -> 1965, '03' -> 2003)
+            if fmt.endswith("%y") and dt.year > max_birth_year:
+                dt = dt.replace(year=dt.year - 100)
+            if 1920 <= dt.year <= max_birth_year:
+                return dt.strftime("%d/%m/%Y")
+        except ValueError:
+            continue
+    return "absent"
+
+
+def extract_dob_from_text(text: Optional[str]) -> str:
+    if not text:
+        return "absent"
+    for pat in DOB_SEARCH_PATTERNS:
+        for match in re.findall(pat, text, flags=re.IGNORECASE):
+            normalized = validate_and_normalize_dob(match)
+            if normalized != "absent":
+                return normalized
+    return "absent"
+
+
+def validate_and_normalize_city(city_str: Optional[str]) -> str:
+    if not city_str:
+        return "absent"
+    cleaned = re.sub(r'\s+', ' ', str(city_str).strip(" ,.-:;\n\t"))
+    lower = cleaned.lower()
+    if lower in CITY_BLACKLIST or len(cleaned) < 2 or len(cleaned) > 50:
+        return "absent"
+    if any(ch.isdigit() for ch in cleaned) or "@" in cleaned or "http" in lower:
+        return "absent"
+    if PAN_REGEX.match(cleaned.upper()):
+        return "absent"
+    if not re.match(r"^[A-Za-z][A-Za-z\s.\-']+$", cleaned):
+        return "absent"
+    return cleaned.title()
 
 def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
     context_str = f"\nRECENT CONTEXT (Previous messages from this contact):\n{context}" if context else ""
@@ -82,6 +177,12 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
         - Carefully scan any text in the image or message for **Payment / Transaction Status** (e.g., "Paid", "Payment Successful", "Transaction Successful", "Success", "Completed", "Pending", "Processing", "Failed", "Declined", "Refunded") and copy the **exact complete verbatim status sentence** as written on the image/message (joining wrapped lines into the full sentence without truncating, shortening, or rewriting it), or "absent" if not mentioned.
         - Carefully scan any text in the image or message for **Application Status** (e.g., "We are now validating your application and it will take 12-24 hours", "We are now validating your application and will update you through SMS, post approval", "Approved", "Submitted", "In Progress", "Under Review", "Pending", "Thank You for Applying", "Application Received", "Verified", "Completed", "Rejected", "Declined") and copy the **exact complete full-sentence status text** across all wrapped lines as written on the image/message—NEVER cut off or truncate a sentence mid-way at a line break—or "absent" if not mentioned.
 
+        RULES FOR PAN, DOB & CITY EXTRACTION (TEXT MESSAGE PRIORITY):
+        - **TEXT MESSAGE PRIORITY**: If BOTH a text message/caption and an image are provided, ALWAYS prioritize values present in the **text message** first for `name`, `mobile`, `email`, `pan_number`, `dob`, and `city`; only fall back to the image if a field is missing from the text message.
+        - **pan_number**: Extract a valid 10-character Indian PAN Card number (5 uppercase letters + 4 digits + 1 uppercase letter, e.g., `ICQPM1899R`, `DUTFJ2635P`). Return `"absent"` if no valid PAN is present.
+        - **dob**: Extract the person's Date of Birth (not today's transaction/screenshot date) and format it as `DD/MM/YYYY` (accepting inputs like `24/12/1995`, `24-12-1995`, `1995-12-24`, `24 Dec 1995`, `24/12/95`). Return `"absent"` if not found.
+        - **city**: Extract the person's City/Location name (e.g., `Hyderabad`, `New Delhi`, `Mumbai`, `Jaipur`) from the text message or image. Do NOT extract labels like `Digilocker`, `India`, or `KYC`. Return `"absent"` if not found.
+
         RULES FOR NAME EXTRACTION:
         - The name MUST be a real person's name or a business owner's name.
         - NEVER extract generic terms, group references, system labels, or irrelevant names. Examples of irrelevant terms to reject as names:
@@ -103,6 +204,9 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
            - mobile: The extracted phone number or "absent".
            - email: The extracted email or "absent".
            - arn: The extracted Application Reference Number (ARN) / UTR or "absent".
+           - pan_number: The extracted 10-character PAN number or "absent".
+           - dob: The extracted Date of Birth (DD/MM/YYYY) or "absent".
+           - city: The extracted City name or "absent".
            - payment_status: The extracted payment/transaction status (e.g. "Paid", "Success", "Pending", "Failed") or "absent".
            - application_status: The extracted application status (e.g. "Approved", "Submitted", "Pending", "Rejected") or "absent".
         3. confidence: 0.0 to 1.0 (overall confidence of extraction).
@@ -121,6 +225,9 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
                     "mobile": "string or \"absent\"",
                     "email": "string or \"absent\"",
                     "arn": "string or \"absent\"",
+                    "pan_number": "string or \"absent\"",
+                    "dob": "string or \"absent\"",
+                    "city": "string or \"absent\"",
                     "payment_status": "string or \"absent\"",
                     "application_status": "string or \"absent\""
                 }}
@@ -273,6 +380,9 @@ class ExtractorService:
                         'mobile': result.get('mobile', 'absent'),
                         'email': result.get('email', 'absent'),
                         'arn': result.get('arn', 'absent'),
+                        'pan_number': result.get('pan_number', 'absent'),
+                        'dob': result.get('dob', 'absent'),
+                        'city': result.get('city', 'absent'),
                         'payment_status': result.get('payment_status', 'absent'),
                         'application_status': result.get('application_status', 'absent')
                     }]
@@ -290,6 +400,9 @@ class ExtractorService:
                     l_mobile = lead.get('mobile', 'absent')
                     l_email = lead.get('email', 'absent')
                     l_arn = lead.get('arn', 'absent')
+                    l_pan = validate_and_normalize_pan(lead.get('pan_number', 'absent'))
+                    l_dob = validate_and_normalize_dob(lead.get('dob', 'absent'))
+                    l_city = validate_and_normalize_city(lead.get('city', 'absent'))
                     l_payment_status = str(lead.get('payment_status') or 'absent').strip() or 'absent'
                     l_application_status = str(lead.get('application_status') or 'absent').strip() or 'absent'
                     
@@ -333,10 +446,22 @@ class ExtractorService:
                         'mobile': l_mobile,
                         'email': l_email,
                         'arn': l_arn,
+                        'pan_number': l_pan,
+                        'dob': l_dob,
+                        'city': l_city,
                         'payment_status': l_payment_status,
                         'application_status': l_application_status
                     })
                 
+                # Text-message priority: if text_content has explicit PAN or DOB, prioritize it
+                if len(cleaned_leads) == 1 and text_content and text_content.strip():
+                    text_pan = extract_pan_from_text(text_content)
+                    if text_pan != 'absent':
+                        cleaned_leads[0]['pan_number'] = text_pan
+                    text_dob = extract_dob_from_text(text_content)
+                    if text_dob != 'absent':
+                        cleaned_leads[0]['dob'] = text_dob
+
                 result['leads'] = cleaned_leads
                 
                 # For backward compatibility, also expose top-level properties using the first lead in the list
@@ -346,6 +471,9 @@ class ExtractorService:
                     result['mobile'] = first['mobile']
                     result['email'] = first['email']
                     result['arn'] = first['arn']
+                    result['pan_number'] = first['pan_number']
+                    result['dob'] = first['dob']
+                    result['city'] = first['city']
                     result['payment_status'] = first['payment_status']
                     result['application_status'] = first['application_status']
                 else:
@@ -353,6 +481,9 @@ class ExtractorService:
                     result['mobile'] = 'absent'
                     result['email'] = 'absent'
                     result['arn'] = 'absent'
+                    result['pan_number'] = 'absent'
+                    result['dob'] = 'absent'
+                    result['city'] = 'absent'
                 
                 print(f"✅ Extraction Complete: is_excel_screenshot={result.get('is_excel_screenshot')}, leads_count={len(result.get('leads', []))}")
             return result
@@ -528,11 +659,17 @@ class ExtractorService:
         elif name != "absent":
             confidence = 0.5
 
+        pan_number = extract_pan_from_text(clean_text)
+        dob = extract_dob_from_text(clean_text)
+
         return {
             "name": name,
             "mobile": mobile,
             "email": email,
             "arn": arn,
+            "pan_number": pan_number,
+            "dob": dob,
+            "city": "absent",
             "confidence": confidence
         }
 

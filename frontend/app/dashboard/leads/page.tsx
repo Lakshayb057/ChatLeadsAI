@@ -6,7 +6,8 @@ import {
   Search, Download, User, Building2, Calendar,
   Zap, Phone, Mail, ShieldCheck, Trash2, MessageCircle, Server,
   Wifi, ChevronRight, ChevronLeft, Briefcase, Hash, Filter, Edit, Upload,
-  Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet, Eye, X, ExternalLink
+  Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet, Eye, X, ExternalLink,
+  MapPin, CreditCard
 } from 'lucide-react';
 import { useWebSocket } from '../../hooks/useWebSocket';
 import { TopBarActions, TopBarFilters } from '../HeaderContext';
@@ -17,6 +18,9 @@ interface Lead {
   mobile: string;
   email: string;
   arn?: string | null;
+  pan_number?: string | null;
+  dob?: string | null;
+  city?: string | null;
   utr_image_url?: string | null;
   payment_status?: string | null;
   application_status?: string | null;
@@ -151,6 +155,9 @@ export default function LeadsPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editCompany, setEditCompany] = useState('');
   const [editArn, setEditArn] = useState('');
+  const [editPanNumber, setEditPanNumber] = useState('');
+  const [editDob, setEditDob] = useState('');
+  const [editCity, setEditCity] = useState('');
   const [editPaymentStatus, setEditPaymentStatus] = useState('');
   const [editApplicationStatus, setEditApplicationStatus] = useState('');
 
@@ -161,6 +168,9 @@ export default function LeadsPage() {
     setEditEmail(lead.email || '');
     setEditCompany(lead.company || '');
     setEditArn(lead.arn || '');
+    setEditPanNumber(lead.pan_number || '');
+    setEditDob(lead.dob || '');
+    setEditCity(lead.city || '');
     setEditPaymentStatus(lead.payment_status || '');
     setEditApplicationStatus(lead.application_status || '');
   };
@@ -184,6 +194,9 @@ export default function LeadsPage() {
           email: editEmail,
           company: editCompany,
           arn: editArn,
+          pan_number: editPanNumber.trim().toUpperCase() || null,
+          dob: editDob.trim() || null,
+          city: editCity.trim() || null,
           payment_status: editPaymentStatus || null,
           application_status: editApplicationStatus || null
         })
@@ -413,6 +426,40 @@ export default function LeadsPage() {
                     onChange={e => setEditArn(e.target.value)}
                     className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
                     placeholder="e.g. ARN123456"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>PAN Number</label>
+                  <input 
+                    type="text" 
+                    value={editPanNumber} 
+                    onChange={e => setEditPanNumber(e.target.value.toUpperCase())}
+                    maxLength={10}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm uppercase transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="e.g. ABCDE1234F"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>DOB</label>
+                  <input 
+                    type="text" 
+                    value={editDob} 
+                    onChange={e => setEditDob(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="DD/MM/YYYY"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>City</label>
+                  <input 
+                    type="text" 
+                    value={editCity} 
+                    onChange={e => setEditCity(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="e.g. Hyderabad"
                   />
                 </div>
               </div>
@@ -825,6 +872,18 @@ export default function LeadsPage() {
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>ARN / UTR</p>
                 <p className="font-black text-[#2563eb]">{viewLead.arn || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>PAN Number</p>
+                <p className="font-bold text-[var(--text-primary)] uppercase">{viewLead.pan_number || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>DOB</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.dob || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>City</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.city || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Status</p>
@@ -1314,6 +1373,36 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
               <span className="text-sm truncate" style={{ color: lead.application_status ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
                 <strong className="font-black">Status:</strong>{' '}
                 <span className="font-bold">{lead.application_status || '—'}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <CreditCard size={14} />
+              </div>
+              <span className="text-sm truncate" style={{ color: lead.pan_number ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">PAN:</strong>{' '}
+                <span className="font-bold uppercase">{lead.pan_number || '—'}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <Calendar size={14} />
+              </div>
+              <span className="text-sm truncate" style={{ color: lead.dob ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">DOB:</strong>{' '}
+                <span className="font-bold">{lead.dob || '—'}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <MapPin size={14} />
+              </div>
+              <span className="text-sm truncate" style={{ color: lead.city ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">City:</strong>{' '}
+                <span className="font-bold">{lead.city || '—'}</span>
               </span>
             </div>
             {lead.payment_status && (

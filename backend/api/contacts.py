@@ -57,6 +57,9 @@ class ContactUpdate(BaseModel):
     company: Optional[str] = None
     lead_score: Optional[str] = None
     arn: Optional[str] = None
+    pan_number: Optional[str] = None
+    dob: Optional[str] = None
+    city: Optional[str] = None
     payment_status: Optional[str] = None
     application_status: Optional[str] = None
     excel_updated: Optional[bool] = None
@@ -148,7 +151,9 @@ def get_contacts(
             (Contact.extracted_name.contains(query)) | 
             (Contact.email.contains(query)) | 
             (Contact.mobile.contains(query)) |
-            (Contact.arn.contains(query))
+            (Contact.arn.contains(query)) |
+            (Contact.pan_number.contains(query)) |
+            (Contact.city.contains(query))
         )
     
     if limit is not None:
@@ -172,6 +177,9 @@ def get_contacts(
             "mobile": c.mobile if (is_admin or current_user.allow_mobile) else None,
             "email": c.email if (is_admin or current_user.allow_email) else None,
             "arn": c.arn if (is_admin or current_user.allow_arn) else None,
+            "pan_number": c.pan_number,
+            "dob": c.dob,
+            "city": c.city,
             "utr_image_url": c.utr_image_url,
             "payment_status": c.payment_status,
             "application_status": c.application_status,
@@ -310,6 +318,9 @@ async def export_contacts(
             "Mobile": mobile_val,
             "Email": email_val,
             "Application Reference Number (ARN)": arn_val,
+            "PAN Number": c.pan_number or '',
+            "DOB": c.dob or '',
+            "City": c.city or '',
             "UTR Image URL": c.utr_image_url or '',
             "Payment Status": c.payment_status or '',
             "Status": c.application_status or '',
@@ -779,6 +790,9 @@ async def export_matched_contacts(
         owner = db.get(User, c.user_id)
         data.append({
             "ARN Ref": c.arn or "",
+            "PAN Number": c.pan_number or "",
+            "DOB": c.dob or "",
+            "City": c.city or "",
             "UTR Image URL": c.utr_image_url or "",
             "Payment Status": c.payment_status or "",
             "Application Status": c.application_status or "",
@@ -899,6 +913,9 @@ async def get_bulk_contacts(
             "mobile": bc.mobile,
             "email": bc.email,
             "arn": bc.arn,
+            "pan_number": bc.pan_number,
+            "dob": bc.dob,
+            "city": bc.city,
             "utr_image_url": bc.utr_image_url,
             "payment_status": bc.payment_status,
             "application_status": bc.application_status,
@@ -960,6 +977,9 @@ async def approve_bulk_contact(
         "mobile": bc.mobile,
         "email": bc.email,
         "arn": bc.arn,
+        "pan_number": bc.pan_number,
+        "dob": bc.dob,
+        "city": bc.city,
         "utr_image_url": bc.utr_image_url,
         "payment_status": bc.payment_status,
         "application_status": bc.application_status,
@@ -1069,6 +1089,9 @@ async def approve_multiple_bulk_contacts(
             "mobile": bc.mobile,
             "email": bc.email,
             "arn": bc.arn,
+            "pan_number": bc.pan_number,
+            "dob": bc.dob,
+            "city": bc.city,
             "utr_image_url": bc.utr_image_url,
             "payment_status": bc.payment_status,
             "application_status": bc.application_status,
