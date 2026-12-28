@@ -136,6 +136,7 @@ def parse_clause(clause):
             return merged
         
     elif isinstance(clause, BinaryExpression):
+        from sqlalchemy.sql.elements import True_, False_, Null
         left = clause.left
         right = clause.right
         op = clause.operator
@@ -147,7 +148,13 @@ def parse_clause(clause):
             key = key.split(".")[-1]
             
         val = None
-        if hasattr(right, "value"):
+        if isinstance(right, True_):
+            val = True
+        elif isinstance(right, False_):
+            val = False
+        elif isinstance(right, Null):
+            val = None
+        elif hasattr(right, "value"):
             val = right.value
         elif isinstance(right, BindParameter):
             val = right.value
