@@ -66,38 +66,15 @@ def match_and_correct_arn(extracted_arn: str, db_arns: List[str]) -> str:
     if not canon_extracted:
         return extracted_arn
         
-    # 1. Check for canonical exact match among database ARNs
+    # Only match exact canonical OCR equivalents (e.g. O<->0, I/L<->1).
+    # Never fuzzy-match by Levenshtein distance: sequential ARNs (e.g. 2936213060075 vs 2936213068073)
+    # differ by only 1-2 digits and must never be overwritten by another lead's ARN.
     for db_arn in db_arns:
         if not db_arn:
             continue
         if canonicalize_arn_ocr(db_arn) == canon_extracted:
             print(f"🎯 ARN Corrected & Matched (Exact/OCR): '{extracted_arn}' -> '{db_arn}'")
             return db_arn
-            
-    # 2. Check for fuzzy match using Levenshtein distance
-    best_match = None
-    min_distance = 999
-    
-    for db_arn in db_arns:
-        if not db_arn:
-            continue
-        canon_db = canonicalize_arn_ocr(db_arn)
-        if not canon_db:
-            continue
-        
-        # Only allow fuzzy matching if lengths are similar (difference <= 2)
-        if abs(len(canon_extracted) - len(canon_db)) <= 2:
-            dist = levenshtein_distance(canon_extracted, canon_db)
-            if dist < min_distance:
-                min_distance = dist
-                best_match = db_arn
-                
-    # If we found a very close match (distance <= 2 for longer strings, or distance <= 1 for shorter strings)
-    if best_match:
-        limit = 2 if len(canon_extracted) >= 6 else 1
-        if min_distance <= limit:
-            print(f"🎯 ARN Corrected & Matched (Fuzzy, dist={min_distance}): '{extracted_arn}' -> '{best_match}'")
-            return best_match
             
     return extracted_arn
 
