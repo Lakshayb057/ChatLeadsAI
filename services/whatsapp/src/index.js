@@ -14,7 +14,7 @@ const express = require('express');
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
-const { clearMongoAuth } = require('./mongoAuth');
+const { clearMongoAuth, listMongoAuthSessions } = require('./mongoAuth');
 
 const sessions = new Map(); // Store active socket instances
 const startingSessions = new Set(); // Guard against race conditions
@@ -233,36 +233,58 @@ app.post('/logout', async (req, res) => {
   }
 });
 
+async function restoreSessionFleet() {
+  const sessionIds = new Set();
+
+  // 1. Load directly from MongoDB wa_auth so saved Baileys creds always restore
+  const mongoIds = await listMongoAuthSessions();
+  for (const id of mongoIds) {
+    if (id) sessionIds.add(id);
+  }
+
+  // 2. Also merge registered sessions from backend DB
+  try {
+    console.log("📂 Restoring session fleet from database & MongoDB wa_auth...");
+    const headers = process.env.INTERNAL_API_SECRET
+      ? { "X-Internal-Secret": process.env.INTERNAL_API_SECRET }
+      : {};
+    const response = await axios.get(`${BACKEND_URL}/sessions/internal/fleet`, { headers, timeout: 10000 });
+    const dbSessions = Array.isArray(response.data) ? response.data : [];
+    for (const session of dbSessions) {
+      if (session?.session_id) sessionIds.add(session.session_id);
+    }
+  } catch (err) {
+    console.error("⚠️ Backend fleet fetch failed (will still restore MongoDB wa_auth sessions):", err.message);
+  }
+
+  if (sessionIds.size === 0) {
+    console.log("[Fleet] No saved sessions in MongoDB or DB. Starting primary_account...");
+    await createSession("primary_account");
+    return [];
+  }
+
+  const restored = [];
+  for (const id of sessionIds) {
+    console.log(`[Fleet] Waking up: ${id}`);
+    await createSession(id);
+    restored.push(id);
+    await new Promise(resolve => setTimeout(resolve, 1500));
+  }
+  return restored;
+}
+
+app.post('/sessions/restore', async (req, res) => {
+  const restored = await restoreSessionFleet();
+  res.json({ status: "restored", sessions: restored });
+});
+
 const PORT = process.env.PORT || process.env.CONTROL_PORT || 8001;
 app.listen(PORT, async () => {
   console.log(`🚀 Multi-Session Hub running on port ${PORT}`);
   
   // Wait for backend to be fully ready before restoring fleet
   await waitForBackend();
-
-  try {
-    console.log("📂 Restoring session fleet from database...");
-    const headers = process.env.INTERNAL_API_SECRET
-      ? { "X-Internal-Secret": process.env.INTERNAL_API_SECRET }
-      : {};
-    const response = await axios.get(`${BACKEND_URL}/sessions/internal/fleet`, { headers });
-    const dbSessions = response.data;
-    
-    if (dbSessions.length === 0) {
-      console.log("[Fleet] No sessions in DB. Starting primary_account...");
-      await createSession("primary_account");
-    } else {
-      for (const session of dbSessions) {
-        console.log(`[Fleet] Waking up: ${session.session_id}`);
-        await createSession(session.session_id);
-        await new Promise(resolve => setTimeout(resolve, 1500));
-      }
-    }
-  } catch (err) {
-    console.error("❌ Fleet restoration failed:", err.message);
-    console.log("[Fleet] Falling back to primary_account...");
-    createSession("primary_account");
-  }
+  await restoreSessionFleet();
 });
 
 async function waitForBackend(maxAttempts = 20, intervalMs = 3000) {

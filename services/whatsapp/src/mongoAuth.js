@@ -128,8 +128,31 @@ async function clearMongoAuth(sessionId) {
   }
 }
 
+async function listMongoAuthSessions() {
+  try {
+    if (!getMongoUri()) return [];
+    const col = await getAuthCollection();
+    const docs = await col
+      .find({ _id: { $regex: /:creds$/ } }, { projection: { sessionId: 1 } })
+      .toArray();
+    const ids = new Set();
+    for (const d of docs) {
+      if (d.sessionId) {
+        ids.add(d.sessionId);
+      } else if (typeof d._id === "string" && d._id.endsWith(":creds")) {
+        ids.add(d._id.slice(0, -":creds".length));
+      }
+    }
+    return Array.from(ids);
+  } catch (err) {
+    console.error("⚠️ Failed to list MongoDB auth sessions:", err.message);
+    return [];
+  }
+}
+
 module.exports = {
   useMongoDBAuthState,
   clearMongoAuth,
+  listMongoAuthSessions,
   getMongoUri,
 };
