@@ -156,6 +156,14 @@ app.post('/send-message', async (req, res) => {
   }
 });
 
+app.get('/', (req, res) => {
+  res.json({
+    status: "online",
+    service: "chatleads-whatsapp-hub",
+    sessions: Array.from(sessions.keys())
+  });
+});
+
 app.get('/health', (req, res) => {
   res.json({
     status: "online",
