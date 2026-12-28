@@ -296,21 +296,26 @@ async def export_contacts(
         raise HTTPException(status_code=404, detail="No leads found matching the selected filters")
 
     # Prepare data for Excel
+    is_admin = current_user.role == "superadmin"
     data = []
     for c in contacts:
+        name_val = (c.extracted_name if c.extracted_name != 'absent' else '') if (is_admin or current_user.allow_name) else ''
+        mobile_val = (c.mobile if c.mobile != 'absent' else '') if (is_admin or current_user.allow_mobile) else ''
+        email_val = (c.email if c.email != 'absent' else '') if (is_admin or current_user.allow_email) else ''
+        arn_val = (c.arn if c.arn and c.arn != 'absent' else '') if (is_admin or current_user.allow_arn) else ''
+        src_msg = c.source_message or ''
         data.append({
-            "Session ID": c.session_id,
-            "Name": c.extracted_name if c.extracted_name != 'absent' else '',
-            "Mobile": c.mobile if c.mobile != 'absent' else '',
-            "Email": c.email if c.email != 'absent' else '',
-            "Application Reference Number (ARN)": c.arn if c.arn and c.arn != 'absent' else '',
+            "Session ID": c.session_id or 'default',
+            "Name": name_val,
+            "Mobile": mobile_val,
+            "Email": email_val,
+            "Application Reference Number (ARN)": arn_val,
             "UTR Image URL": c.utr_image_url or '',
             "Payment Status": c.payment_status or '',
-            "Application Status": c.application_status or '',
-            "Confidence": f"{c.confidence * 100:.1f}%",
-            "Source Type": c.source_type,
-            "Source Message": c.source_message[:200] + "..." if len(c.source_message or '') > 200 else c.source_message,
-            "WhatsApp JID": c.wa_jid,
+            "Status": c.application_status or '',
+            "Source Type": c.source_type or '',
+            "Source Message": src_msg[:200] + "..." if len(src_msg) > 200 else src_msg,
+            "WhatsApp JID": c.wa_jid or '',
             "Group JID": c.group_jid or "Direct Message",
             "Created At": c.created_at.strftime("%Y-%m-%d %H:%M:%S") if c.created_at else ""
         })
@@ -325,16 +330,16 @@ async def export_contacts(
         
         # Summary sheet
         if not df.empty:
-            summary = df.groupby(['Session ID', 'Lead Score']).size().unstack(fill_value=0)
-            summary.to_excel(writer, sheet_name='Summary')
+            summary = df.groupby('Session ID').size().reset_index(name='Total Leads')
+            summary.to_excel(writer, index=False, sheet_name='Summary')
             
             # Per session sheets
             session_ids_present = df['Session ID'].unique()
             for s_id in session_ids_present:
                 session_df = df[df['Session ID'] == s_id]
                 if not session_df.empty:
-                    sheet_name = str(s_id)[:31]  # Excel sheet name max 31 chars
-                    session_df.to_excel(writer, index=False, sheet_name=sheet_name)
+                    clean_sheet = "".join(ch for ch in str(s_id) if ch not in r'\/?*[]')[:31] or 'Session'
+                    session_df.to_excel(writer, index=False, sheet_name=clean_sheet)
     
     output.seek(0)
     

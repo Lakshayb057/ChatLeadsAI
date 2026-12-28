@@ -563,19 +563,20 @@ export default function LeadsPage() {
             style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}
             onClick={() => setShowExportModal(false)}>
             <div
-              className="w-full sm:max-w-lg h-full p-6 md:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl flex flex-col justify-between"
+              className="w-full sm:max-w-lg h-full p-6 md:p-8 gap-5 overflow-hidden shadow-2xl flex flex-col"
               style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}
               onClick={e => e.stopPropagation()}>
-              <div className="space-y-6">
-              <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mx-auto"
-                style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-glow)' }}>
-                <Download size={24} className="md:w-7 md:h-7 text-[var(--purple-mid)]" />
+              <div className="space-y-3 shrink-0">
+                <div className="w-14 h-14 md:w-16 md:h-16 rounded-2xl flex items-center justify-center mx-auto"
+                  style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-glow)' }}>
+                  <Download size={24} className="md:w-7 md:h-7 text-[var(--purple-mid)]" />
+                </div>
+                <h3 className="text-xl md:text-2xl font-black text-center text-[var(--text-primary)]">Export Intelligence</h3>
+                <p className="text-center text-xs md:text-sm" style={{ color: 'var(--text-secondary)' }}>
+                  Select sessions to export. Active filters will be applied to the final spreadsheet.
+                </p>
               </div>
-              <h3 className="text-xl md:text-2xl font-black text-center text-[var(--text-primary)]">Export Intelligence</h3>
-              <p className="text-center text-xs md:text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Select sessions to export. Active filters will be applied to the final spreadsheet.
-              </p>
-              <div className="max-h-52 overflow-y-auto space-y-2 custom-scrollbar pr-2">
+              <div className="flex-1 min-h-0 overflow-y-auto space-y-2.5 custom-scrollbar pr-1">
                 {availableSessions.length === 0 && (
                   <p className="text-center italic font-bold text-xs md:text-sm" style={{ color: 'var(--text-muted)' }}>No sessions available.</p>
                 )}
@@ -603,8 +604,7 @@ export default function LeadsPage() {
                   </label>
                 ))}
               </div>
-              </div>
-              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <div className="flex flex-col sm:flex-row gap-3 pt-4 border-t shrink-0" style={{ borderColor: 'var(--border-subtle)' }}>
                 <button onClick={() => setShowExportModal(false)}
                   className="flex-1 py-3 md:py-4 rounded-xl md:rounded-2xl font-black text-xs uppercase tracking-widest hover:bg-opacity-80 transition-all"
                   style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
