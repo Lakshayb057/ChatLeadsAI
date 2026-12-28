@@ -76,7 +76,23 @@ async function handleMessage(sessionId, sock, msg) {
       return;
     }
 
-    if (msg.message.protocolMessage) {
+    let messageContent = msg.message;
+    while (
+      messageContent?.ephemeralMessage?.message ||
+      messageContent?.viewOnceMessage?.message ||
+      messageContent?.viewOnceMessageV2?.message ||
+      messageContent?.viewOnceMessageV2Extension?.message ||
+      messageContent?.documentWithCaptionMessage?.message
+    ) {
+      messageContent =
+        messageContent.ephemeralMessage?.message ||
+        messageContent.viewOnceMessage?.message ||
+        messageContent.viewOnceMessageV2?.message ||
+        messageContent.viewOnceMessageV2Extension?.message ||
+        messageContent.documentWithCaptionMessage?.message;
+    }
+
+    if (messageContent.protocolMessage) {
       console.log(`[${sessionId}] ℹ️ Skipping protocol message.`);
       return;
     }
@@ -88,37 +104,38 @@ async function handleMessage(sessionId, sock, msg) {
       sender_name: senderName
     };
 
-    const msgType = Object.keys(msg.message)[0];
+    const msgType = Object.keys(messageContent)[0];
     console.log(`[${sessionId}] 📦 Message Type: ${msgType}`);
 
     // Text & Extended Text
-    if (msg.message.conversation || msg.message.extendedTextMessage) {
-      payload.text = msg.message.conversation || msg.message.extendedTextMessage?.text || "";
+    if (messageContent.conversation || messageContent.extendedTextMessage) {
+      payload.text = messageContent.conversation || messageContent.extendedTextMessage?.text || "";
     } 
     // Images
-    else if (msg.message.imageMessage) {
+    else if (messageContent.imageMessage) {
       console.log(`[${sessionId}] 🖼️ Image detected, downloading...`);
-      const saved = await saveImage(sock, msg);
+      const normalizedMsg = messageContent === msg.message ? msg : { ...msg, message: messageContent };
+      const saved = await saveImage(sock, normalizedMsg);
       if (saved) {
-        payload.text = msg.message.imageMessage.caption || "[image]";
+        payload.text = messageContent.imageMessage.caption || "[image]";
         payload.image_base64 = saved.buffer.toString("base64");
       } else {
-        payload.text = msg.message.imageMessage.caption || "[image download failed]";
+        payload.text = messageContent.imageMessage.caption || "[image download failed]";
       }
     }
     // Buttons & Templates
-    else if (msg.message.buttonsResponseMessage) {
-      payload.text = msg.message.buttonsResponseMessage.selectedButtonId || "";
+    else if (messageContent.buttonsResponseMessage) {
+      payload.text = messageContent.buttonsResponseMessage.selectedButtonId || "";
     }
-    else if (msg.message.templateButtonReplyMessage) {
-      payload.text = msg.message.templateButtonReplyMessage.selectedId || "";
+    else if (messageContent.templateButtonReplyMessage) {
+      payload.text = messageContent.templateButtonReplyMessage.selectedId || "";
     }
-    else if (msg.message.listResponseMessage) {
-      payload.text = msg.message.listResponseMessage.title || "";
+    else if (messageContent.listResponseMessage) {
+      payload.text = messageContent.listResponseMessage.title || "";
     }
     // Document
-    else if (msg.message.documentMessage) {
-      payload.text = `[document] ${msg.message.documentMessage.caption || msg.message.documentMessage.fileName || ""}`;
+    else if (messageContent.documentMessage) {
+      payload.text = `[document] ${messageContent.documentMessage.caption || messageContent.documentMessage.fileName || ""}`;
     }
 
     if (payload.text) {

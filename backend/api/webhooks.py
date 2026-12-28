@@ -236,8 +236,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             if image_bytes and not existing_contact.utr_image_url:
                                 from services.image_host import upload_utr_image
                                 existing_contact.utr_image_url = await upload_utr_image(image_bytes)
-                        l_pay = lead_item.get("payment_status", "absent")
-                        l_app = lead_item.get("application_status", "absent")
+                        l_pay = lead.get("payment_status", "absent")
+                        l_app = lead.get("application_status", "absent")
                         if l_pay != "absent" and l_pay:
                             existing_contact.payment_status = l_pay
                         if l_app != "absent" and l_app:
@@ -254,8 +254,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             if image_bytes and not existing_bulk.utr_image_url:
                                 from services.image_host import upload_utr_image
                                 existing_bulk.utr_image_url = await upload_utr_image(image_bytes)
-                        l_pay = lead_item.get("payment_status", "absent")
-                        l_app = lead_item.get("application_status", "absent")
+                        l_pay = lead.get("payment_status", "absent")
+                        l_app = lead.get("application_status", "absent")
                         if l_pay != "absent" and l_pay:
                             existing_bulk.payment_status = l_pay
                         if l_app != "absent" and l_app:
@@ -267,8 +267,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         if image_bytes and l_arn != "absent" and l_arn:
                             from services.image_host import upload_utr_image
                             row_utr_url = await upload_utr_image(image_bytes)
-                        l_pay = lead_item.get("payment_status", "absent")
-                        l_app = lead_item.get("application_status", "absent")
+                        l_pay = lead.get("payment_status", "absent")
+                        l_app = lead.get("application_status", "absent")
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
