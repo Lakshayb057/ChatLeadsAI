@@ -130,6 +130,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             allow_mobile = owner_user.allow_mobile if owner_user else True
             allow_email = owner_user.allow_email if owner_user else True
             allow_arn = owner_user.allow_arn if owner_user else True
+            allow_pan = owner_user.allow_pan if owner_user else True
+            allow_dob = owner_user.allow_dob if owner_user else True
+            allow_city = owner_user.allow_city if owner_user else True
 
             # Fetch all existing ARNs for this user to match and correct OCR errors
             existing_arns_contacts = db.exec(select(Contact.arn).where(Contact.user_id == session.user_id)).all()
@@ -246,9 +249,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             row_utr_url = await upload_utr_image(image_bytes)
                         l_pay = lead.get("payment_status", "absent")
                         l_app = lead.get("application_status", "absent")
-                        l_pan = lead.get("pan_number", "absent")
-                        l_dob = lead.get("dob", "absent")
-                        l_city = lead.get("city", "absent")
+                        l_pan = lead.get("pan_number", "absent") if allow_pan else "absent"
+                        l_dob = lead.get("dob", "absent") if allow_dob else "absent"
+                        l_city = lead.get("city", "absent") if allow_city else "absent"
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -299,9 +302,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             mobile = extracted.get('mobile', 'absent') if allow_mobile else 'absent'
             email = extracted.get('email', 'absent') if allow_email else 'absent'
             arn = extracted.get('arn', 'absent') if allow_arn else 'absent'
-            pan_number = extracted.get('pan_number', 'absent')
-            dob = extracted.get('dob', 'absent')
-            city = extracted.get('city', 'absent')
+            pan_number = extracted.get('pan_number', 'absent') if allow_pan else 'absent'
+            dob = extracted.get('dob', 'absent') if allow_dob else 'absent'
+            city = extracted.get('city', 'absent') if allow_city else 'absent'
             
             if arn != 'absent' and arn:
                 arn = auto_correct_arn_ocr(arn)

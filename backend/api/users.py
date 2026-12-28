@@ -21,6 +21,9 @@ class UserResponse(BaseModel):
     allow_mobile: bool
     allow_email: bool
     allow_arn: bool
+    allow_pan: bool = True
+    allow_dob: bool = True
+    allow_city: bool = True
 
 class CompanyUserCreate(BaseModel):
     display_name: str
@@ -33,6 +36,9 @@ class CompanyUserCreate(BaseModel):
     allow_mobile: bool = True
     allow_email: bool = True
     allow_arn: bool = True
+    allow_pan: bool = True
+    allow_dob: bool = True
+    allow_city: bool = True
 
 class CompanyUserUpdate(BaseModel):
     display_name: Optional[str] = None
@@ -45,6 +51,9 @@ class CompanyUserUpdate(BaseModel):
     allow_mobile: Optional[bool] = None
     allow_email: Optional[bool] = None
     allow_arn: Optional[bool] = None
+    allow_pan: Optional[bool] = None
+    allow_dob: Optional[bool] = None
+    allow_city: Optional[bool] = None
 
 @router.get("/", response_model=List[UserResponse])
 def list_users(
@@ -94,7 +103,10 @@ def create_company_user(
         allow_name=payload.allow_name,
         allow_mobile=payload.allow_mobile,
         allow_email=payload.allow_email,
-        allow_arn=payload.allow_arn
+        allow_arn=payload.allow_arn,
+        allow_pan=payload.allow_pan,
+        allow_dob=payload.allow_dob,
+        allow_city=payload.allow_city
     )
     
     db.add(new_user)
@@ -182,6 +194,12 @@ def update_company_user(
         target_user.allow_email = payload.allow_email
     if payload.allow_arn is not None:
         target_user.allow_arn = payload.allow_arn
+    if payload.allow_pan is not None:
+        target_user.allow_pan = payload.allow_pan
+    if payload.allow_dob is not None:
+        target_user.allow_dob = payload.allow_dob
+    if payload.allow_city is not None:
+        target_user.allow_city = payload.allow_city
     if payload.password:
         target_user.hashed_password = get_password_hash(payload.password)
 

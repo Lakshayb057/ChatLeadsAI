@@ -28,6 +28,9 @@ class TokenResponse(BaseModel):
     allow_mobile: bool = True
     allow_email: bool = True
     allow_arn: bool = True
+    allow_pan: bool = True
+    allow_dob: bool = True
+    allow_city: bool = True
 
 class LoginRequest(BaseModel):
     email: str
@@ -85,7 +88,10 @@ def process_login(email: str, password: str, source: Optional[str], db: Session)
         "allow_name": user.allow_name,
         "allow_mobile": user.allow_mobile,
         "allow_email": user.allow_email,
-        "allow_arn": user.allow_arn
+        "allow_arn": user.allow_arn,
+        "allow_pan": user.allow_pan,
+        "allow_dob": user.allow_dob,
+        "allow_city": user.allow_city
     }
 
 @router.post("/login", response_model=TokenResponse)

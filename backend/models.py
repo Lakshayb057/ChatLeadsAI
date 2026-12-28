@@ -16,6 +16,9 @@ class User(SQLModel, table=True):
     allow_mobile: bool = Field(default=True)
     allow_email: bool = Field(default=True)
     allow_arn: bool = Field(default=True)
+    allow_pan: bool = Field(default=True)
+    allow_dob: bool = Field(default=True)
+    allow_city: bool = Field(default=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class WhatsAppSession(SQLModel, table=True):
