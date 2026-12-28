@@ -37,10 +37,12 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
   const sock = makeWASocket({
     version,
     auth: state,
-    logger: P({ level: "silent" }),
+    logger: P({ level: "warn" }),
     printQRInTerminal: false,
     markOnlineOnConnect: true,
-    syncFullHistory: false
+    syncFullHistory: false,
+    keepAliveIntervalMs: 30000,
+    connectTimeoutMs: 60000
   });
 
   sock.ev.on("creds.update", saveCreds);
