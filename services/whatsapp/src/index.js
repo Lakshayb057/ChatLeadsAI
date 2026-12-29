@@ -18,6 +18,7 @@ const { clearMongoAuth, listMongoAuthSessions } = require('./mongoAuth');
 
 const sessions = new Map(); // Store active socket instances
 const startingSessions = new Set(); // Guard against race conditions
+const processedMessageIds = new Set(); // Deduplicate repeated upserts/retries per session
 
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://localhost:8000').replace(/\/$/, '');
 
@@ -61,6 +62,19 @@ async function createSession(sessionId) {
 async function handleMessage(sessionId, sock, msg) {
   try {
     if (!msg.message) return;
+
+    const msgId = msg.key?.id;
+    if (msgId) {
+      const dedupKey = `${sessionId}:${msgId}`;
+      if (processedMessageIds.has(dedupKey)) {
+        return;
+      }
+      processedMessageIds.add(dedupKey);
+      if (processedMessageIds.size > 2000) {
+        const oldest = processedMessageIds.values().next().value;
+        processedMessageIds.delete(oldest);
+      }
+    }
 
     const jid = msg.key.remoteJid;
     const isFromMe = msg.key.fromMe;

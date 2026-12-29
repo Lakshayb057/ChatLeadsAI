@@ -8,6 +8,8 @@ import {
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { TopBarActions } from '../HeaderContext';
+import { useSharedWebSocket } from '../WebSocketContext';
+import { getCachedData, setCachedData } from '../../hooks/useDashboardCache';
 
 interface Session {
   id: number;
@@ -324,27 +326,33 @@ export default function WhatsAppPage() {
     };
   };
 
+  const { lastMessage } = useSharedWebSocket();
+
   const fetchSessions = async () => {
     try {
       const res = await fetch(`${apiUrl}/sessions/`, { headers: getHeaders() });
       if (!res.ok) throw new Error();
-      setSessions(await res.json());
+      const data = await res.json();
+      setSessions(data);
+      setCachedData('wa_sessions', data);
       setError(false); setLoading(false);
     } catch { setError(true); setLoading(false); }
   };
 
   useEffect(() => {
+    const cached = getCachedData<Session[]>('wa_sessions');
+    if (cached) {
+      setSessions(cached);
+      setLoading(false);
+    }
     fetchSessions();
-    const rawWsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
-    const wsUrl = rawWsUrl.endsWith('/ws') ? rawWsUrl : `${rawWsUrl.replace(/\/$/, '')}/ws`;
-    const ws = new WebSocket(wsUrl);
-    ws.onopen = () => {
-      const ping = setInterval(() => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify({ type: 'ping' })), 30000);
-      ws.addEventListener('close', () => clearInterval(ping));
-    };
-    ws.onmessage = e => { try { const m = JSON.parse(e.data); if (m.event === 'session_updated') fetchSessions(); } catch {} };
-    return () => ws.close();
   }, []);
+
+  useEffect(() => {
+    if (lastMessage?.event === 'session_updated') {
+      fetchSessions();
+    }
+  }, [lastMessage]);
 
   const handleCreate = async () => {
     if (!newSessionId.trim()) return;

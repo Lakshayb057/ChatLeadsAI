@@ -9,7 +9,8 @@ import {
   Copy, Check, ChevronDown, ChevronUp, FileSpreadsheet, Eye, X, ExternalLink,
   MapPin, CreditCard
 } from 'lucide-react';
-import { useWebSocket } from '../../hooks/useWebSocket';
+import { useSharedWebSocket } from '../WebSocketContext';
+import { getCachedData, setCachedData, invalidateCachePrefix } from '../../hooks/useDashboardCache';
 import { TopBarActions, TopBarFilters } from '../HeaderContext';
 
 interface Lead {
@@ -217,13 +218,26 @@ export default function LeadsPage() {
   };
 
   const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-  const rawWsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
-  const wsUrl = rawWsUrl.endsWith('/ws') ? rawWsUrl : `${rawWsUrl.replace(/\/$/, '')}/ws`;
-  const { lastMessage } = useWebSocket(wsUrl);
+  const { lastMessage } = useSharedWebSocket();
+  const [debouncedSearch, setDebouncedSearch] = useState(searchTerm);
+
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => clearTimeout(t);
+  }, [searchTerm]);
 
   useEffect(() => {
     if (typeof window !== 'undefined') {
       setUserRole(localStorage.getItem('role') || 'user');
+    }
+    const cached = getCachedData<Lead[]>('leads_default');
+    if (cached && cached.length > 0) {
+      setLeads(cached);
+      setLoading(false);
+    }
+    const cachedSess = getCachedData<any[]>('leads_sessions');
+    if (cachedSess) {
+      setAvailableSessions(cachedSess);
     }
   }, []);
 
@@ -235,7 +249,7 @@ export default function LeadsPage() {
       const headers: HeadersInit = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const params = new URLSearchParams();
-      if (searchTerm) params.append('query', searchTerm);
+      if (debouncedSearch) params.append('query', debouncedSearch);
       if (filterSession) params.append('session_id', filterSession);
       if (filterExcelSync === 'synced') {
         params.append('excel_updated', 'true');
@@ -250,6 +264,9 @@ export default function LeadsPage() {
         ? data.filter(l => (l.owner_company || '').toLowerCase().includes(filterCompany.toLowerCase()))
         : data;
       setLeads(filtered);
+      if (!debouncedSearch && !filterSession && !filterCompany && !filterExcelSync) {
+        setCachedData('leads_default', filtered);
+      }
       setError(false); setLoading(false);
     } catch { setError(true); setLoading(false); }
   };
@@ -260,7 +277,11 @@ export default function LeadsPage() {
       const headers: HeadersInit = {};
       if (token) headers['Authorization'] = `Bearer ${token}`;
       const res = await fetch(`${apiUrl}/contacts/sessions`, { headers });
-      if (res.ok) setAvailableSessions(await res.json());
+      if (res.ok) {
+        const sData = await res.json();
+        setAvailableSessions(sData);
+        setCachedData('leads_sessions', sData);
+      }
     } catch {}
   };
 
@@ -307,9 +328,14 @@ export default function LeadsPage() {
   useEffect(() => {
     setCurrentPage(1);
     fetchLeads();
-  }, [searchTerm, filterSession, filterCompany, filterExcelSync]);
+  }, [debouncedSearch, filterSession, filterCompany, filterExcelSync]);
   useEffect(() => { fetchSessions(); }, []);
-  useEffect(() => { if (lastMessage?.event === 'lead_updated') fetchLeads(); }, [lastMessage]);
+  useEffect(() => {
+    if (lastMessage?.event === 'lead_updated') {
+      invalidateCachePrefix('leads_');
+      fetchLeads();
+    }
+  }, [lastMessage]);
 
   // Derive unique companies for the company filter dropdown
   const uniqueCompanies = Array.from(new Set(leads.map(l => l.owner_company).filter(Boolean))) as string[];

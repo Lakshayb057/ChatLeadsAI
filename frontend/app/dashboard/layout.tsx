@@ -20,7 +20,9 @@ import {
   User
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import Link from 'next/link';
 import { HeaderProvider, useHeaderActions } from './HeaderContext';
+import { WebSocketProvider } from './WebSocketContext';
 
 function NavItem({
   icon,
@@ -38,8 +40,9 @@ function NavItem({
   onClick?: () => void;
 }) {
   return (
-    <a
+    <Link
       href={href}
+      prefetch={true}
       onClick={onClick}
       title={!expanded ? label : undefined}
       className={`flex items-center ${expanded ? 'gap-4 px-5' : 'justify-center px-0'} py-4 rounded-2xl transition-all duration-200 group font-bold text-sm relative overflow-hidden ${
@@ -61,17 +64,19 @@ function NavItem({
           <ChevronRight size={14} className="text-[#020617] opacity-70" />
         </span>
       )}
-    </a>
+    </Link>
   );
 }
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   return (
-    <HeaderProvider>
-      <Suspense fallback={null}>
-        <DashboardShell>{children}</DashboardShell>
-      </Suspense>
-    </HeaderProvider>
+    <WebSocketProvider>
+      <HeaderProvider>
+        <Suspense fallback={null}>
+          <DashboardShell>{children}</DashboardShell>
+        </Suspense>
+      </HeaderProvider>
+    </WebSocketProvider>
   );
 }
 

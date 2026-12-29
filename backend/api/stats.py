@@ -4,6 +4,7 @@ from sqlmodel import Session, func
 from database import get_session
 from models import Contact, WhatsAppSession, User, BulkContact
 from core.auth import get_current_user
+from core.cache import cache_get, cache_set
 
 router = APIRouter(prefix="/stats", tags=["stats"])
 
@@ -14,6 +15,11 @@ async def get_overview_stats(
     current_user: User = Depends(get_current_user),
 ):
     try:
+        cache_key = f"stats:overview:{current_user.id}:{current_user.role}"
+        cached = cache_get(cache_key)
+        if cached is not None:
+            return cached
+
         is_superadmin = current_user.role == "superadmin"
 
         if is_superadmin:
@@ -179,7 +185,7 @@ async def get_overview_stats(
             for l in recent_leads
         ]
 
-        return {
+        payload = {
             "is_superadmin": is_superadmin,
             "total_leads": total_leads,
             "active_fleet": active_sessions,
@@ -194,6 +200,8 @@ async def get_overview_stats(
             "timeline": timeline,
             "recent": activity,
         }
+        cache_set(cache_key, payload, ttl_seconds=15)
+        return payload
     except Exception as e:
         print(f"❌ Stats Error: {str(e)}")
         return {

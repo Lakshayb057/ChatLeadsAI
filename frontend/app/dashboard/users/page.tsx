@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from 'react';
 import { TopBarActions } from '../HeaderContext';
+import { getCachedData, setCachedData } from '../../hooks/useDashboardCache';
 import {
   Briefcase, Plus, Trash2, Mail, Lock, ShieldAlert,
   Loader2, CheckCircle2, AlertCircle, Smartphone, User, Globe, Edit2
@@ -52,8 +53,8 @@ export default function CompaniesPage() {
   const [formError, setFormError] = useState('');
 
   // Fetch registered companies
-  const fetchCompanies = async () => {
-    setLoading(true);
+  const fetchCompanies = async (silent = false) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
       const token = localStorage.getItem('token');
@@ -69,6 +70,7 @@ export default function CompaniesPage() {
 
       const data = await response.json();
       setUsers(data);
+      setCachedData('companies_users', data);
     } catch (err: any) {
       console.error(err);
       setError(err.message || 'Connection lost. Please retry.');
@@ -78,7 +80,14 @@ export default function CompaniesPage() {
   };
 
   useEffect(() => {
-    fetchCompanies();
+    const cached = getCachedData<CompanyUser[]>('companies_users');
+    if (cached) {
+      setUsers(cached);
+      setLoading(false);
+      fetchCompanies(true);
+    } else {
+      fetchCompanies(false);
+    }
   }, []);
 
   const handleSaveCompany = async (e: React.FormEvent) => {
@@ -271,7 +280,7 @@ export default function CompaniesPage() {
           <div className="flex flex-col items-center justify-center py-16 gap-3">
             <AlertCircle className="text-red-500" size={32} />
             <p className="text-sm font-bold text-red-600">{error}</p>
-            <button onClick={fetchCompanies} className="mt-3 px-5 py-2.5 rounded-xl bg-[var(--bg-hover)] border border-[var(--border-bright)] text-xs font-black text-[var(--purple-mid)]">
+            <button onClick={() => fetchCompanies(false)} className="mt-3 px-5 py-2.5 rounded-xl bg-[var(--bg-hover)] border border-[var(--border-bright)] text-xs font-black text-[var(--purple-mid)]">
               Retry Sync
             </button>
           </div>

@@ -9,7 +9,8 @@ import {
   Calendar, Building2, Phone, Mail, Sparkles, Server, ArrowLeft,
   Activity, Zap, Hash, Edit, Trash2
 } from 'lucide-react';
-import { useWebSocket } from '../../hooks/useWebSocket';
+import { useSharedWebSocket } from '../WebSocketContext';
+import { getCachedData, setCachedData, invalidateCachePrefix } from '../../hooks/useDashboardCache';
 import { TopBarActions } from '../HeaderContext';
 
 interface Lead {
@@ -189,9 +190,7 @@ export default function LeadsDashboard() {
 
   const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
   const apiUrl = rawApiUrl.replace(/\/$/, '');
-  const rawWsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
-  const wsUrl = rawWsUrl.endsWith('/ws') ? rawWsUrl : `${rawWsUrl.replace(/\/$/, '')}/ws`;
-  const { lastMessage } = useWebSocket(wsUrl);
+  const { lastMessage } = useSharedWebSocket();
 
   const fetchMatchedLeads = async () => {
     try {
@@ -203,6 +202,7 @@ export default function LeadsDashboard() {
       if (!res.ok) throw new Error();
       const data: Lead[] = await res.json();
       setLeads(data);
+      setCachedData('leads_matched', data);
       setError(false);
     } catch (e) {
       setError(true);
@@ -221,6 +221,7 @@ export default function LeadsDashboard() {
       if (!res.ok) throw new Error();
       const data: Agent[] = await res.json();
       setAgents(data);
+      setCachedData('agents_list', data);
     } catch (e) {
       console.error("Failed to fetch agents:", e);
     }
@@ -230,12 +231,22 @@ export default function LeadsDashboard() {
     if (typeof window !== 'undefined') {
       setRole(localStorage.getItem('role') || 'user');
     }
+    const cachedLeads = getCachedData<Lead[]>('leads_matched');
+    if (cachedLeads) {
+      setLeads(cachedLeads);
+      setLoading(false);
+    }
+    const cachedAgents = getCachedData<Agent[]>('agents_list');
+    if (cachedAgents) {
+      setAgents(cachedAgents);
+    }
     fetchMatchedLeads();
     fetchAgents();
   }, []);
 
   useEffect(() => {
     if (lastMessage?.event === 'lead_updated') {
+      invalidateCachePrefix('leads_matched');
       fetchMatchedLeads();
       fetchAgents();
     }

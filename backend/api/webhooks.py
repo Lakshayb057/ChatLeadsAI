@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from database import get_session, engine
 from core.auth import get_current_user
+from core.cache import cache_invalidate_prefix
 from sqlmodel import Session, select
 from models import Contact, WhatsAppSession, BulkContact, User
 from services.extractor import extractor, auto_correct_arn_ocr
@@ -80,6 +81,7 @@ def match_and_correct_arn(extracted_arn: str, db_arns: List[str]) -> str:
 
 
 router = APIRouter(prefix="/webhooks", tags=["webhooks"])
+_session_insert_locks: dict[str, asyncio.Lock] = defaultdict(asyncio.Lock)
 
 class WhatsAppMessage(BaseModel):
     session_id: str
@@ -281,6 +283,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             session_bulk_contacts.append(bulk_contact)
                 
                 db.commit()
+                cache_invalidate_prefix("contacts:")
+                cache_invalidate_prefix("stats:")
                 print(f"✅ Processed bulk extraction. Added {added_bulk_count} new bulk leads.")
                 
                 # Broadcast WebSocket update
@@ -351,74 +355,78 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
 
             
             # 5. CRITICAL FIX: Check for EXACT duplicate based on mobile OR email using normalized mobile
-            is_exact_duplicate = False
-            mobile_norm = normalize_mobile(mobile) if mobile != "absent" else ""
-            
-            session_contacts_all = db.exec(select(Contact).where(Contact.session_id == msg.session_id)).all()
-            
-            if mobile_norm:
-                existing_by_mobile = next((c for c in session_contacts_all if normalize_mobile(c.mobile) == mobile_norm), None)
-                if existing_by_mobile:
-                    is_exact_duplicate = True
-                    print(f"⚠️ EXACT DUPLICATE: Mobile {mobile} already exists in this session (Contact: {existing_by_mobile.extracted_name})")
-            
-            if not is_exact_duplicate and email != "absent" and email:
-                existing_by_email = next((c for c in session_contacts_all if c.email == email), None)
-                if existing_by_email:
-                    is_exact_duplicate = True
-                    print(f"⚠️ EXACT DUPLICATE: Email {email} already exists in this session (Contact: {existing_by_email.extracted_name})")
-            
-            # If exact duplicate, skip (don't update, don't create new)
-            if is_exact_duplicate:
-                print(f"⏭️ Skipping - This contact already exists in session {msg.session_id}")
-                return
-            
-            # 6. Upload UTR screenshot ONLY when an image produced a valid UTR / ARN
-            utr_image_url = None
-            if image_bytes and arn and arn != "absent":
-                from services.image_host import upload_utr_image
-                utr_image_url = await upload_utr_image(image_bytes)
+            # Serialize duplicate check + insert per session so concurrent webhooks cannot race
+            async with _session_insert_locks[msg.session_id]:
+                is_exact_duplicate = False
+                mobile_norm = normalize_mobile(mobile) if mobile != "absent" else ""
+                
+                session_contacts_all = db.exec(select(Contact).where(Contact.session_id == msg.session_id)).all()
+                
+                if mobile_norm:
+                    existing_by_mobile = next((c for c in session_contacts_all if normalize_mobile(c.mobile) == mobile_norm), None)
+                    if existing_by_mobile:
+                        is_exact_duplicate = True
+                        print(f"⚠️ EXACT DUPLICATE: Mobile {mobile} already exists in this session (Contact: {existing_by_mobile.extracted_name})")
+                
+                if not is_exact_duplicate and email != "absent" and email:
+                    existing_by_email = next((c for c in session_contacts_all if c.email == email), None)
+                    if existing_by_email:
+                        is_exact_duplicate = True
+                        print(f"⚠️ EXACT DUPLICATE: Email {email} already exists in this session (Contact: {existing_by_email.extracted_name})")
+                
+                # If exact duplicate, skip (don't update, don't create new)
+                if is_exact_duplicate:
+                    print(f"⏭️ Skipping - This contact already exists in session {msg.session_id}")
+                    return
+                
+                # 6. Upload UTR screenshot ONLY when an image produced a valid UTR / ARN
+                utr_image_url = None
+                if image_bytes and arn and arn != "absent":
+                    from services.image_host import upload_utr_image
+                    utr_image_url = await upload_utr_image(image_bytes)
 
-            payment_status = extracted.get("payment_status", "absent")
-            application_status = extracted.get("application_status", "absent")
+                payment_status = extracted.get("payment_status", "absent")
+                application_status = extracted.get("application_status", "absent")
 
-            # ALWAYS CREATE A NEW LEAD for each message with valid data
-            # Even if same sender, each message represents a potential different person
-            contact_data = {
-                "user_id": session.user_id,
-                "session_id": msg.session_id,
-                "wa_jid": msg.sender_jid,
-                "group_jid": msg.group_jid,
-                "extracted_name": name if name != "absent" else None,
-                "mobile": mobile if mobile != "absent" else None,
-                "email": email if email != "absent" else None,
-                "arn": arn if arn != "absent" else None,
-                "pan_number": pan_number if pan_number != "absent" else None,
-                "dob": dob if dob != "absent" else None,
-                "city": city if city != "absent" else None,
-                "utr_image_url": utr_image_url,
-                "payment_status": payment_status if payment_status != "absent" else None,
-                "application_status": application_status if application_status != "absent" else None,
-                "company": extracted.get('company', None) if extracted.get('company') != 'absent' else None,
-                "confidence": extracted.get('confidence', 0.5),
-                "lead_score": extracted.get('lead_score', 'Cold'),
-                "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[media message]",
-                "source_type": "image" if image_bytes else "text"
-            }
-            
-            print(f"\n💾 Creating NEW lead record:")
-            print(f"   Name: {contact_data['extracted_name']}")
-            print(f"   Mobile: {contact_data['mobile']}")
-            print(f"   Email: {contact_data['email']}")
-            print(f"   ARN: {contact_data['arn']}")
-            print(f"   Source: {contact_data['source_message'][:100]}...")
-            print(f"   Sender: {msg.sender_name}")
-            print(f"   Session: {msg.session_id}\n")
-            
-            contact = Contact(**contact_data)
-            db.add(contact)
-            db.commit()
-            db.refresh(contact)
+                # ALWAYS CREATE A NEW LEAD for each message with valid data
+                # Even if same sender, each message represents a potential different person
+                contact_data = {
+                    "user_id": session.user_id,
+                    "session_id": msg.session_id,
+                    "wa_jid": msg.sender_jid,
+                    "group_jid": msg.group_jid,
+                    "extracted_name": name if name != "absent" else None,
+                    "mobile": mobile if mobile != "absent" else None,
+                    "email": email if email != "absent" else None,
+                    "arn": arn if arn != "absent" else None,
+                    "pan_number": pan_number if pan_number != "absent" else None,
+                    "dob": dob if dob != "absent" else None,
+                    "city": city if city != "absent" else None,
+                    "utr_image_url": utr_image_url,
+                    "payment_status": payment_status if payment_status != "absent" else None,
+                    "application_status": application_status if application_status != "absent" else None,
+                    "company": extracted.get('company', None) if extracted.get('company') != 'absent' else None,
+                    "confidence": extracted.get('confidence', 0.5),
+                    "lead_score": extracted.get('lead_score', 'Cold'),
+                    "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[media message]",
+                    "source_type": "image" if image_bytes else "text"
+                }
+                
+                print(f"\n💾 Creating NEW lead record:")
+                print(f"   Name: {contact_data['extracted_name']}")
+                print(f"   Mobile: {contact_data['mobile']}")
+                print(f"   Email: {contact_data['email']}")
+                print(f"   ARN: {contact_data['arn']}")
+                print(f"   Source: {contact_data['source_message'][:100]}...")
+                print(f"   Sender: {msg.sender_name}")
+                print(f"   Session: {msg.session_id}\n")
+                
+                contact = Contact(**contact_data)
+                db.add(contact)
+                db.commit()
+                db.refresh(contact)
+                cache_invalidate_prefix("contacts:")
+                cache_invalidate_prefix("stats:")
             
             print(f"✅ NEW lead saved successfully with ID: {contact.id}")
             
@@ -429,6 +437,7 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                     "event": "lead_updated", 
                     "data": {
                         "id": contact.id,
+                        "extracted_name": contact.extracted_name,
                         "name": contact_data['extracted_name'],
                         "mobile": contact_data['mobile'],
                         "email": contact_data['email'],
@@ -440,7 +449,10 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         "payment_status": contact.payment_status,
                         "application_status": contact.application_status,
                         "score": contact.lead_score,
+                        "session_id": msg.session_id,
                         "session": msg.session_id,
+                        "source_type": contact.source_type,
+                        "created_at": contact.created_at.isoformat() + "Z" if contact.created_at else None,
                         "action": "created",
                         "source_message": contact_data['source_message'][:100]
                     }

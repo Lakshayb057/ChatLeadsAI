@@ -6,6 +6,7 @@ from typing import List, Optional
 from datetime import datetime
 import datetime as dt_module
 from core.auth import get_current_user, oauth2_scheme, SECRET_KEY, ALGORITHM
+from core.cache import cache_get, cache_set, cache_invalidate_prefix
 from jose import jwt, JWTError
 from pydantic import BaseModel
 import pandas as pd
@@ -136,6 +137,14 @@ def get_contacts(
 ):
     from sqlmodel import text
     
+    cache_key = (
+        f"contacts:list:{current_user.id}:{current_user.role}:"
+        f"{session_id or ''}:{score or ''}:{query or ''}:{excel_updated}:{limit}:{offset}"
+    )
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     statement = select(Contact).order_by(Contact.created_at.desc())
     if current_user.role != "superadmin":
         statement = statement.where(Contact.user_id == current_user.id)
@@ -231,6 +240,7 @@ def get_contacts(
         }
         result.append(item)
     
+    cache_set(cache_key, result, ttl_seconds=10)
     return result
 
 
@@ -242,6 +252,11 @@ def get_sessions(
     """Get all available WhatsApp sessions with lead counts and company info"""
     from sqlalchemy import func
     
+    cache_key = f"contacts:sessions:{current_user.id}:{current_user.role}"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     statement = select(Contact.session_id, Contact.user_id, func.count(Contact.id)).group_by(Contact.session_id, Contact.user_id)
     if current_user.role != "superadmin":
         statement = statement.where(Contact.user_id == current_user.id)
@@ -264,6 +279,7 @@ def get_sessions(
                 "owner_name": owner.display_name if owner else None,
             })
             
+    cache_set(cache_key, sessions_data, ttl_seconds=15)
     return sessions_data
 
 @router.get("/export")
@@ -403,6 +419,8 @@ async def delete_all_contacts(
         db.delete(contact)
         
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     # Notify all dashboards
     from core.ws import manager
@@ -425,6 +443,8 @@ async def delete_session_contacts(
         
     count = db.query(Contact).filter(Contact.session_id == session_id).delete()
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     from core.ws import manager
     await manager.broadcast({"event": "lead_updated", "data": {"action": "delete_session", "session_id": session_id}})
@@ -445,6 +465,8 @@ async def delete_contact(
     
     db.delete(contact)
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     from core.ws import manager
     await manager.broadcast({"event": "lead_updated", "data": {"action": "delete", "id": contact_id}})
@@ -518,6 +540,8 @@ async def update_contact(
         
     db.add(contact)
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     db.refresh(contact)
     
     owner = db.get(User, contact.user_id)
@@ -725,6 +749,8 @@ async def upload_excel(
         matched_count += 1
             
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     # Notify dashboard via WebSocket
     try:
@@ -964,6 +990,8 @@ async def approve_bulk_contact(
         bc.status = "added"
         db.add(bc)
         db.commit()
+        cache_invalidate_prefix("contacts:")
+        cache_invalidate_prefix("stats:")
         db.refresh(bc)
         return {"status": "success", "message": "Lead was already in standard leads", "contact_id": existing_contact.id}
         
@@ -995,6 +1023,8 @@ async def approve_bulk_contact(
     db.add(bc)
     
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     db.refresh(contact)
     db.refresh(bc)
     
@@ -1114,6 +1144,8 @@ async def approve_multiple_bulk_contacts(
             existing_by_email[(bc.session_id, bc.email)] = contact
             
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     # Broadcast updates
     try:
@@ -1156,6 +1188,8 @@ async def delete_bulk_contact(
     session_id = bc.session_id
     db.delete(bc)
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     try:
         from core.ws import manager
@@ -1192,6 +1226,8 @@ async def delete_all_bulk_contacts(
         db.delete(bc)
         
     db.commit()
+    cache_invalidate_prefix("contacts:")
+    cache_invalidate_prefix("stats:")
     
     try:
         from core.ws import manager

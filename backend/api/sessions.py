@@ -9,6 +9,7 @@ import datetime
 import os
 import asyncio
 from core.auth import get_current_user
+from core.cache import cache_get, cache_set, cache_invalidate_prefix
 
 WHATSAPP_SERVICE_URL = os.getenv("WHATSAPP_SERVICE_URL", "http://localhost:8001").rstrip("/")
 
@@ -97,6 +98,8 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
         # 3. Save to Database
         db.commit()
         db.refresh(session)
+        cache_invalidate_prefix("sessions:")
+        cache_invalidate_prefix("stats:")
         print(f"✅ DB Updated: {session.session_id} -> {session.status}")
 
         # 4. Broadcast Real-Time Update
@@ -152,6 +155,8 @@ async def create_new_session(
         session = WhatsAppSession(user_id=user_id, session_id=session_id, status="linking")
         db.add(session)
         db.commit()
+        cache_invalidate_prefix("sessions:")
+        cache_invalidate_prefix("stats:")
     
     return {"status": "initializing", "session_id": session_id}
 
@@ -176,6 +181,8 @@ async def revoke_session(
     session.qr_code = None
     db.add(session)
     db.commit()
+    cache_invalidate_prefix("sessions:")
+    cache_invalidate_prefix("stats:")
 
     from core.ws import manager
     await manager.broadcast({
@@ -208,6 +215,8 @@ async def reset_session(
     db.add(session)
     db.commit()
     db.refresh(session)
+    cache_invalidate_prefix("sessions:")
+    cache_invalidate_prefix("stats:")
 
     try:
         from core.ws import manager
@@ -238,6 +247,11 @@ async def list_sessions(
     db: Session = Depends(get_session),
     current_user: User = Depends(get_current_user)
 ):
+    cache_key = f"sessions:list:{current_user.id}:{current_user.role}"
+    cached = cache_get(cache_key)
+    if cached is not None:
+        return cached
+
     if current_user.role == "superadmin":
         sessions = db.query(WhatsAppSession).all()
     else:
@@ -257,6 +271,7 @@ async def list_sessions(
             "owner_name": owner.display_name if owner else None,
             "owner_email": owner.email if owner else None,
         })
+    cache_set(cache_key, result, ttl_seconds=15)
     return result
 
 @router.delete("/{session_id}")
@@ -284,6 +299,8 @@ async def delete_session(
         # 2. ANNIHILATE from database
         db.delete(session)
         db.commit()
+        cache_invalidate_prefix("sessions:")
+        cache_invalidate_prefix("stats:")
         print(f"🔥 Session {session_id} permanently removed from database.")
 
         # 3. Notify frontend

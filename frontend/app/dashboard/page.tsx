@@ -17,7 +17,8 @@ import {
   Briefcase,
   Wifi
 } from 'lucide-react';
-import { useWebSocket } from '../hooks/useWebSocket';
+import { useSharedWebSocket } from './WebSocketContext';
+import { getCachedData, setCachedData } from '../hooks/useDashboardCache';
 
 interface DeviceStat {
   session_id: string;
@@ -407,14 +408,13 @@ function FeedItem({ item }: { item: any }) {
 
 /* ─── Main Page ─────────────────────────────────────────── */
 export default function DashboardOverview() {
-  const [stats, setStats] = useState<Stats | null>(null);
-  const [loading, setLoading] = useState(true);
+  const cachedStats = getCachedData<Stats>('stats_overview');
+  const [stats, setStats] = useState<Stats | null>(cachedStats);
+  const [loading, setLoading] = useState(!cachedStats);
 
   const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
   const apiUrl = rawApiUrl.replace(/\/$/, '');
-  const rawWsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
-  const wsUrl = rawWsUrl.endsWith('/ws') ? rawWsUrl : `${rawWsUrl.replace(/\/$/, '')}/ws`;
-  const { lastMessage } = useWebSocket(wsUrl);
+  const { lastMessage } = useSharedWebSocket();
 
   const fetchStats = async () => {
     try {
@@ -438,6 +438,7 @@ export default function DashboardOverview() {
 
       const data = await response.json();
       setStats(data);
+      setCachedData('stats_overview', data);
       setLoading(false);
     } catch {
       setLoading(false);
