@@ -232,6 +232,38 @@ app.post('/sessions/stop', async (req, res) => {
   }
 });
 
+app.post('/sessions/reset', async (req, res) => {
+  const { session_id } = req.body;
+  if (!session_id) return res.status(400).json({ error: "Missing session_id" });
+
+  console.log(`[${session_id}] 🔄 Resetting session: purging old connection & creating fresh QR...`);
+  const sock = sessions.get(session_id);
+  const authPath = path.join(__dirname, `../auth/${session_id}`);
+
+  try {
+    if (sock) {
+      try {
+        await sock.logout();
+      } catch (e) {
+        try { sock.end(); } catch (_) {}
+      }
+      sessions.delete(session_id);
+    }
+    startingSessions.delete(session_id);
+
+    await clearMongoAuth(session_id);
+    if (fs.existsSync(authPath)) {
+      fs.rmSync(authPath, { recursive: true, force: true });
+    }
+
+    await createSession(session_id);
+    res.json({ status: "resetting", session_id });
+  } catch (e) {
+    console.error(`[${session_id}] ❌ Reset failed:`, e.message);
+    res.status(500).json({ status: "error", message: e.message });
+  }
+});
+
 app.post('/logout', async (req, res) => {
   const { session_id } = req.body;
   const targetId = session_id || "primary_account";

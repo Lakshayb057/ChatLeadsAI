@@ -42,7 +42,10 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
     markOnlineOnConnect: true,
     syncFullHistory: false,
     keepAliveIntervalMs: 30000,
-    connectTimeoutMs: 60000
+    connectTimeoutMs: 60000,
+    retryRequestDelayMs: 2000,
+    maxMsgRetryCount: 5,
+    getMessage: async () => undefined
   });
 
   sock.ev.on("creds.update", saveCreds);
@@ -72,11 +75,16 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
       console.log(`[${sessionId}] Connection closed (${statusCode}). Reconnecting: ${shouldReconnect}`);
       
       if (isLoggedOut) {
-        console.log(`[${sessionId}] ❌ Session Expired/Logged Out. Purging auth...`);
+        console.log(`[${sessionId}] ❌ Session Expired/Logged Out (device unlinked from phone). Purging auth & notifying backend...`);
         if (useMongo) {
           await clearMongoAuth(sessionId);
         }
         if (fs.existsSync(authPath)) fs.rmSync(authPath, { recursive: true, force: true });
+        postWithRetry(`${BACKEND_URL}/sessions/update-qr`, {
+          session_id: sessionId,
+          qr_code: "",
+          status: "disconnected"
+        }).catch(err => console.error(`[${sessionId}] Disconnect sync failed:`, err.message));
         if (onStatusChange) onStatusChange('disconnected');
       } 
       else {

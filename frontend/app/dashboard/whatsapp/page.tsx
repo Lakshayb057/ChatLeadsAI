@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Smartphone, ShieldCheck, Zap, Loader2, Lock,
-  Wifi, Plus, Trash2, Server, X, Briefcase, Users, ChevronDown, ChevronUp
+  Wifi, Plus, Trash2, Server, X, Briefcase, Users, ChevronDown, ChevronUp, RotateCcw
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { TopBarActions } from '../HeaderContext';
@@ -37,10 +37,11 @@ function ClockIcon({ size, className }: { size: number; className?: string }) {
   );
 }
 
-function SessionCard({ session, onDelete, isDeleting }: {
-  session: Session; onDelete: () => void; isDeleting: boolean;
+function SessionCard({ session, onDelete, onReset, isDeleting, isResetting }: {
+  session: Session; onDelete: () => void; onReset: () => void; isDeleting: boolean; isResetting: boolean;
 }) {
   const isConnected = session.status === 'connected';
+  const isDisconnected = session.status === 'disconnected';
   const hasQR = !!session.qr_code;
 
   return (
@@ -49,14 +50,16 @@ function SessionCard({ session, onDelete, isDeleting }: {
       animate={{ opacity: 1, y: 0 }}
       whileHover={{ scale: 1.02 }}
       className={`glass-card rounded-2xl md:rounded-3xl flex flex-col overflow-hidden relative transition-all duration-500 ${
-        isDeleting ? 'opacity-40 scale-95' : 'glass-card-hover'
+        (isDeleting || isResetting) ? 'opacity-40 scale-95' : 'glass-card-hover'
       }`}
     >
-      {isDeleting && (
+      {(isDeleting || isResetting) && (
         <div className="absolute inset-0 z-50 flex flex-col items-center justify-center space-y-2 md:space-y-3 rounded-2xl md:rounded-3xl"
           style={{ background: 'rgba(255,255,255,0.9)', backdropFilter: 'blur(8px)' }}>
-          <Loader2 className="animate-spin text-red-600" size={32} />
-          <p className="text-red-600 font-black text-[10px] md:text-xs uppercase tracking-widest">Purging Session...</p>
+          <Loader2 className={`animate-spin ${isDeleting ? 'text-red-600' : 'text-[var(--purple-mid)]'}`} size={32} />
+          <p className={`font-black text-[10px] md:text-xs uppercase tracking-widest ${isDeleting ? 'text-red-600' : 'text-[var(--purple-mid)]'}`}>
+            {isDeleting ? 'Purging Session...' : 'Resetting Connection...'}
+          </p>
         </div>
       )}
 
@@ -90,13 +93,25 @@ function SessionCard({ session, onDelete, isDeleting }: {
           </div>
         </div>
 
-        <button onClick={onDelete}
-          className="w-8 h-8 md:w-9 md:h-9 shrink-0 rounded-lg md:rounded-xl flex items-center justify-center transition-all group"
-          style={{ background: 'rgba(239,68,68,0.04)', color: 'var(--text-muted)', border: '1px solid transparent' }}
-          onMouseEnter={e => { e.currentTarget.style.background = 'rgba(220,38,38,0.1)'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = 'rgba(220,38,38,0.2)'; }}
-          onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.04)'; e.currentTarget.style.color = 'var(--text-muted)'; e.currentTarget.style.borderColor = 'transparent'; }}>
-          <Trash2 size={14} className="md:w-4 md:h-4 group-hover:scale-110 transition-transform" />
-        </button>
+        <div className="flex items-center gap-1.5 shrink-0">
+          <button onClick={onReset}
+            title="Reset & Re-link Session"
+            className="w-8 h-8 md:w-9 md:h-9 shrink-0 rounded-lg md:rounded-xl flex items-center justify-center transition-all group"
+            style={{ background: 'rgba(37,99,235,0.06)', color: 'var(--purple-mid)', border: '1px solid transparent' }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(37,99,235,0.12)'; e.currentTarget.style.borderColor = 'rgba(37,99,235,0.22)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(37,99,235,0.06)'; e.currentTarget.style.borderColor = 'transparent'; }}>
+            <RotateCcw size={14} className="md:w-4 md:h-4 group-hover:-rotate-90 transition-transform duration-300" />
+          </button>
+
+          <button onClick={onDelete}
+            title="Delete Session"
+            className="w-8 h-8 md:w-9 md:h-9 shrink-0 rounded-lg md:rounded-xl flex items-center justify-center transition-all group"
+            style={{ background: 'rgba(239,68,68,0.04)', color: 'var(--text-muted)', border: '1px solid transparent' }}
+            onMouseEnter={e => { e.currentTarget.style.background = 'rgba(220,38,38,0.1)'; e.currentTarget.style.color = '#dc2626'; e.currentTarget.style.borderColor = 'rgba(220,38,38,0.2)'; }}
+            onMouseLeave={e => { e.currentTarget.style.background = 'rgba(239,68,68,0.04)'; e.currentTarget.style.color = 'var(--text-muted)'; e.currentTarget.style.borderColor = 'transparent'; }}>
+            <Trash2 size={14} className="md:w-4 md:h-4 group-hover:scale-110 transition-transform" />
+          </button>
+        </div>
       </div>
 
       {/* Card Body */}
@@ -135,6 +150,23 @@ function SessionCard({ session, onDelete, isDeleting }: {
               </p>
             </div>
           </div>
+        ) : isDisconnected ? (
+          <div className="text-center space-y-4">
+            <div className="w-16 h-16 rounded-2xl flex items-center justify-center mx-auto"
+              style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#dc2626' }}>
+              <Smartphone size={28} />
+            </div>
+            <div>
+              <p className="text-base font-black text-[var(--text-primary)]">Device Disconnected</p>
+              <p className="text-[10px] md:text-xs font-medium mt-1" style={{ color: 'var(--text-secondary)' }}>
+                Unlinked from phone or logged out.
+              </p>
+            </div>
+            <button onClick={onReset}
+              className="btn-primary px-4 py-2.5 rounded-xl font-black text-[10px] md:text-xs uppercase tracking-widest inline-flex items-center gap-2">
+              <RotateCcw size={13} /> Reset &amp; Re-link QR
+            </button>
+          </div>
         ) : (
           <div className="text-center space-y-3 md:space-y-4">
             <div className="relative w-12 h-12 md:w-16 md:h-16 mx-auto">
@@ -169,10 +201,12 @@ function SessionCard({ session, onDelete, isDeleting }: {
 }
 
 /* ── Company Group Block (superadmin only) ── */
-function CompanyGroupBlock({ group, deletingSessionId, onDelete }: {
+function CompanyGroupBlock({ group, deletingSessionId, resettingSessionId, onDelete, onReset }: {
   group: CompanyGroup;
   deletingSessionId: string | null;
+  resettingSessionId: string | null;
   onDelete: (id: string) => void;
+  onReset: (id: string) => void;
 }) {
   const [collapsed, setCollapsed] = useState(false);
   const connectedCount = group.sessions.filter(s => s.status === 'connected').length;
@@ -248,7 +282,9 @@ function CompanyGroupBlock({ group, deletingSessionId, onDelete }: {
                 key={s.id}
                 session={s}
                 onDelete={() => onDelete(s.session_id)}
+                onReset={() => onReset(s.session_id)}
                 isDeleting={deletingSessionId === s.session_id}
+                isResetting={resettingSessionId === s.session_id}
               />
             ))}
           </motion.div>
@@ -265,6 +301,7 @@ export default function WhatsAppPage() {
   const [showModal, setShowModal] = useState(false);
   const [newSessionId, setNewSessionId] = useState('');
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
+  const [resettingSessionId, setResettingSessionId] = useState<string | null>(null);
   const [maxSessions, setMaxSessions] = useState(5);
   const [role, setRole] = useState('user');
 
@@ -334,6 +371,20 @@ export default function WhatsAppPage() {
       fetchSessions();
     } catch (e) { alert(`Delete failed: ${e instanceof Error ? e.message : 'Unknown error'}`); }
     finally { setDeletingSessionId(null); }
+  };
+
+  const handleReset = async (sessionId: string) => {
+    if (!confirm(`Reset "${sessionId}"? This will unlink the old connection and generate a fresh QR code.`)) return;
+    setResettingSessionId(sessionId);
+    try {
+      const res = await fetch(`${apiUrl}/sessions/reset/${sessionId}`, { method: 'POST', headers: getHeaders() });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        throw new Error(d.detail || 'Reset failed');
+      }
+      fetchSessions();
+    } catch (e) { alert(`Reset failed: ${e instanceof Error ? e.message : 'Unknown error'}`); }
+    finally { setResettingSessionId(null); }
   };
 
   // Group sessions by company (superadmin view)
@@ -525,7 +576,9 @@ export default function WhatsAppPage() {
               key={group.company}
               group={group}
               deletingSessionId={deletingSessionId}
+              resettingSessionId={resettingSessionId}
               onDelete={handleDelete}
+              onReset={handleReset}
             />
           ))}
         </motion.div>
@@ -543,7 +596,9 @@ export default function WhatsAppPage() {
           {sessions.map(s => (
             <SessionCard key={s.id} session={s}
               onDelete={() => handleDelete(s.session_id)}
-              isDeleting={deletingSessionId === s.session_id} />
+              onReset={() => handleReset(s.session_id)}
+              isDeleting={deletingSessionId === s.session_id}
+              isResetting={resettingSessionId === s.session_id} />
           ))}
         </motion.div>
       )}

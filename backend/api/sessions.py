@@ -185,6 +185,41 @@ async def revoke_session(
 
     return {"status": "revoked"}
 
+@router.post("/reset/{session_id}")
+async def reset_session(
+    session_id: str,
+    db: Session = Depends(get_session),
+    current_user: User = Depends(get_current_user)
+):
+    session = db.query(WhatsAppSession).filter(WhatsAppSession.session_id == session_id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="Session not found")
+    if current_user.role != "superadmin" and session.user_id != current_user.id:
+        raise HTTPException(status_code=403, detail="Forbidden: You do not own this session")
+
+    try:
+        await call_whatsapp_hub("sessions/reset", {"session_id": session_id})
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"WhatsApp Hub reset failed: {e}")
+
+    session.status = "linking"
+    session.qr_code = None
+    session.last_seen = datetime.datetime.utcnow()
+    db.add(session)
+    db.commit()
+    db.refresh(session)
+
+    try:
+        from core.ws import manager
+        await manager.broadcast({
+            "event": "session_updated",
+            "data": {"status": "linking", "qr": None, "session_id": session_id}
+        })
+    except Exception as ws_err:
+        print(f"Non-critical WS Error: {ws_err}")
+
+    return {"status": "resetting", "session_id": session_id}
+
 @router.get("/status/{session_id}")
 async def get_status(
     session_id: str,
