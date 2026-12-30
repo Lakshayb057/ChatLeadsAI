@@ -26,6 +26,8 @@ interface Lead {
   payment_status?: string | null;
   application_status?: string | null;
   company: string;
+  designation?: string | null;
+  payslip_designation?: string | null;
   lead_score: string;
   confidence: number;
   source_message: string;
@@ -155,6 +157,8 @@ export default function LeadsPage() {
   const [editMobile, setEditMobile] = useState('');
   const [editEmail, setEditEmail] = useState('');
   const [editCompany, setEditCompany] = useState('');
+  const [editDesignation, setEditDesignation] = useState('');
+  const [editPayslipDesignation, setEditPayslipDesignation] = useState('');
   const [editArn, setEditArn] = useState('');
   const [editPanNumber, setEditPanNumber] = useState('');
   const [editDob, setEditDob] = useState('');
@@ -168,6 +172,8 @@ export default function LeadsPage() {
     setEditMobile(lead.mobile || '');
     setEditEmail(lead.email || '');
     setEditCompany(lead.company || '');
+    setEditDesignation(lead.designation || '');
+    setEditPayslipDesignation(lead.payslip_designation || '');
     setEditArn(lead.arn || '');
     setEditPanNumber(lead.pan_number || '');
     setEditDob(lead.dob || '');
@@ -194,6 +200,8 @@ export default function LeadsPage() {
           mobile: editMobile,
           email: editEmail,
           company: editCompany,
+          designation: editDesignation.trim() || null,
+          payslip_designation: editPayslipDesignation.trim() || null,
           arn: editArn,
           pan_number: editPanNumber.trim().toUpperCase() || null,
           dob: editDob.trim() || null,
@@ -412,13 +420,13 @@ export default function LeadsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Mobile</label>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Mob No</label>
                   <input 
                     type="text" 
                     value={editMobile} 
                     onChange={e => setEditMobile(e.target.value)}
                     className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
-                    placeholder="e.g. +1234567890"
+                    placeholder="e.g. +919876543210"
                   />
                 </div>
                 <div>
@@ -435,7 +443,7 @@ export default function LeadsPage() {
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Company</label>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Company Name</label>
                   <input 
                     type="text" 
                     value={editCompany} 
@@ -445,20 +453,43 @@ export default function LeadsPage() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>ARN (Ref)</label>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Application Number</label>
                   <input 
                     type="text" 
                     value={editArn} 
                     onChange={e => setEditArn(e.target.value)}
                     className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
-                    placeholder="e.g. ARN123456"
+                    placeholder="e.g. 2936213068073"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Designation as per PAY SLIP</label>
+                  <input 
+                    type="text" 
+                    value={editPayslipDesignation} 
+                    onChange={e => setEditPayslipDesignation(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="e.g. Senior Executive"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Designation</label>
+                  <input 
+                    type="text" 
+                    value={editDesignation} 
+                    onChange={e => setEditDesignation(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                    placeholder="e.g. Sales Executive"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>PAN Number</label>
+                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Pan No</label>
                   <input 
                     type="text" 
                     value={editPanNumber} 
@@ -892,20 +923,32 @@ export default function LeadsPage() {
                 <p className="font-bold text-[var(--text-primary)] break-all">{viewLead.email || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
-                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Mobile</p>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Mob No</p>
                 <p className="font-bold text-[var(--text-primary)]">{viewLead.mobile || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
-                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>ARN / UTR</p>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Application Number</p>
                 <p className="font-black text-[#2563eb]">{viewLead.arn || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
-                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>PAN Number</p>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Pan No</p>
                 <p className="font-bold text-[var(--text-primary)] uppercase">{viewLead.pan_number || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>DOB</p>
                 <p className="font-bold text-[var(--text-primary)]">{viewLead.dob || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Company Name</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.company || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Designation as per PAY SLIP</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.payslip_designation || '—'}</p>
+              </div>
+              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Designation</p>
+                <p className="font-bold text-[var(--text-primary)]">{viewLead.designation || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>City</p>
@@ -1378,6 +1421,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                 <Phone size={14} />
               </div>
               <span className="text-sm font-bold truncate" style={{ color: 'var(--text-primary)' }}>
+                <strong className="font-black">Mob No:</strong>{' '}
                 {lead.mobile || 'Unknown Frequency'}
               </span>
             </div>
@@ -1387,7 +1431,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                 <Hash size={14} />
               </div>
               <span className="text-sm truncate" style={{ color: lead.arn ? 'var(--purple-mid)' : 'var(--text-ghost)' }}>
-                <strong className="font-black">ARN:</strong>{' '}
+                <strong className="font-black">Application Number:</strong>{' '}
                 <span className="font-bold">{lead.arn || '—'}</span>
               </span>
             </div>
@@ -1407,7 +1451,7 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
                 <CreditCard size={14} />
               </div>
               <span className="text-sm truncate" style={{ color: lead.pan_number ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
-                <strong className="font-black">PAN:</strong>{' '}
+                <strong className="font-black">Pan No:</strong>{' '}
                 <span className="font-bold uppercase">{lead.pan_number || '—'}</span>
               </span>
             </div>
@@ -1419,6 +1463,36 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
               <span className="text-sm truncate" style={{ color: lead.dob ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
                 <strong className="font-black">DOB:</strong>{' '}
                 <span className="font-bold">{lead.dob || '—'}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <Building2 size={14} />
+              </div>
+              <span className="text-sm truncate" style={{ color: lead.company ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">Company Name:</strong>{' '}
+                <span className="font-bold">{lead.company || '—'}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <Briefcase size={14} />
+              </div>
+              <span className="text-sm truncate" style={{ color: lead.designation ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">Designation:</strong>{' '}
+                <span className="font-bold">{lead.designation || '—'}</span>
+              </span>
+            </div>
+            <div className="flex items-center gap-2.5 min-w-0 sm:col-span-2">
+              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
+                <Briefcase size={14} />
+              </div>
+              <span className="text-sm truncate" style={{ color: lead.payslip_designation ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
+                <strong className="font-black">Designation as per PAY SLIP:</strong>{' '}
+                <span className="font-bold">{lead.payslip_designation || '—'}</span>
               </span>
             </div>
             <div className="flex items-center gap-2.5 min-w-0">

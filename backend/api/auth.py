@@ -31,6 +31,8 @@ class TokenResponse(BaseModel):
     allow_pan: bool = True
     allow_dob: bool = True
     allow_city: bool = True
+    allow_company: bool = True
+    allow_designation: bool = True
 
 class LoginRequest(BaseModel):
     email: str
@@ -91,7 +93,9 @@ def process_login(email: str, password: str, source: Optional[str], db: Session)
         "allow_arn": user.allow_arn,
         "allow_pan": user.allow_pan,
         "allow_dob": user.allow_dob,
-        "allow_city": user.allow_city
+        "allow_city": user.allow_city,
+        "allow_company": user.allow_company,
+        "allow_designation": user.allow_designation
     }
 
 @router.post("/login", response_model=TokenResponse)

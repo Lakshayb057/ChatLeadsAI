@@ -19,6 +19,8 @@ class User(SQLModel, table=True):
     allow_pan: bool = Field(default=True)
     allow_dob: bool = Field(default=True)
     allow_city: bool = Field(default=True)
+    allow_company: bool = Field(default=True)
+    allow_designation: bool = Field(default=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class WhatsAppSession(SQLModel, table=True):
@@ -39,6 +41,8 @@ class Contact(SQLModel, table=True):
     mobile: Optional[str] = Field(default=None, index=True)
     email: Optional[str] = Field(default=None, index=True)
     company: Optional[str] = None
+    designation: Optional[str] = Field(default=None, nullable=True)
+    payslip_designation: Optional[str] = Field(default=None, nullable=True)
     confidence: float = 0.0
     source_message: Optional[str] = None
     source_type: str = "whatsapp" # whatsapp, image, etc.
@@ -48,6 +52,9 @@ class Contact(SQLModel, table=True):
     pan_number: Optional[str] = Field(default=None, index=True, nullable=True)
     dob: Optional[str] = Field(default=None, nullable=True)
     city: Optional[str] = Field(default=None, nullable=True)
+    company: Optional[str] = Field(default=None, nullable=True)
+    designation: Optional[str] = Field(default=None, nullable=True)
+    payslip_designation: Optional[str] = Field(default=None, nullable=True)
     utr_image_url: Optional[str] = Field(default=None, nullable=True)
     payment_status: Optional[str] = Field(default=None, nullable=True)
     application_status: Optional[str] = Field(default=None, nullable=True)
@@ -114,6 +121,9 @@ class BulkContact(SQLModel, table=True):
     pan_number: Optional[str] = Field(default=None, index=True, nullable=True)
     dob: Optional[str] = Field(default=None, nullable=True)
     city: Optional[str] = Field(default=None, nullable=True)
+    company: Optional[str] = Field(default=None, nullable=True)
+    designation: Optional[str] = Field(default=None, nullable=True)
+    payslip_designation: Optional[str] = Field(default=None, nullable=True)
     utr_image_url: Optional[str] = Field(default=None, nullable=True)
     payment_status: Optional[str] = Field(default=None, nullable=True)
     application_status: Optional[str] = Field(default=None, nullable=True)

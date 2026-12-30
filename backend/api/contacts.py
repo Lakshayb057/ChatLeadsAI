@@ -56,6 +56,8 @@ class ContactUpdate(BaseModel):
     mobile: Optional[str] = None
     email: Optional[str] = None
     company: Optional[str] = None
+    designation: Optional[str] = None
+    payslip_designation: Optional[str] = None
     lead_score: Optional[str] = None
     arn: Optional[str] = None
     pan_number: Optional[str] = None
@@ -192,7 +194,9 @@ def get_contacts(
             "utr_image_url": c.utr_image_url,
             "payment_status": c.payment_status,
             "application_status": c.application_status,
-            "company": c.company,
+            "company": c.company if (is_admin or current_user.allow_company) else None,
+            "designation": c.designation if (is_admin or current_user.allow_designation) else None,
+            "payslip_designation": c.payslip_designation if (is_admin or current_user.allow_designation) else None,
             "lead_score": c.lead_score,
             "confidence": c.confidence,
             "source_message": c.source_message,
@@ -327,15 +331,21 @@ async def export_contacts(
         mobile_val = (c.mobile if c.mobile != 'absent' else '') if (is_admin or current_user.allow_mobile) else ''
         email_val = (c.email if c.email != 'absent' else '') if (is_admin or current_user.allow_email) else ''
         arn_val = (c.arn if c.arn and c.arn != 'absent' else '') if (is_admin or current_user.allow_arn) else ''
+        company_val = (c.company or '') if (is_admin or current_user.allow_company) else ''
+        designation_val = (c.designation or '') if (is_admin or current_user.allow_designation) else ''
+        payslip_desig_val = (c.payslip_designation or '') if (is_admin or current_user.allow_designation) else ''
         src_msg = c.source_message or ''
         data.append({
             "Session ID": c.session_id or 'default',
+            "Application Number": arn_val,
             "Name": name_val,
-            "Mobile": mobile_val,
-            "Email": email_val,
-            "Application Reference Number (ARN)": arn_val,
-            "PAN Number": (c.pan_number or '') if (is_admin or current_user.allow_pan) else '',
+            "Pan No": (c.pan_number or '') if (is_admin or current_user.allow_pan) else '',
+            "Mob No": mobile_val,
             "DOB": (c.dob or '') if (is_admin or current_user.allow_dob) else '',
+            "Company Name": company_val,
+            "Designation as per PAY SLIP": payslip_desig_val,
+            "Designation": designation_val,
+            "Email": email_val,
             "City": (c.city or '') if (is_admin or current_user.allow_city) else '',
             "UTR Image URL": c.utr_image_url or '',
             "Payment Status": c.payment_status or '',
@@ -815,16 +825,19 @@ async def export_matched_contacts(
     for c in contacts:
         owner = db.get(User, c.user_id)
         data.append({
-            "ARN Ref": c.arn or "",
-            "PAN Number": c.pan_number or "",
+            "Application Number": c.arn or "",
+            "Name": c.extracted_name or "",
+            "Pan No": c.pan_number or "",
+            "Mob No": c.mobile or "",
             "DOB": c.dob or "",
+            "Company Name": c.company or "",
+            "Designation as per PAY SLIP": c.payslip_designation or "",
+            "Designation": c.designation or "",
+            "Email": c.email or "",
             "City": c.city or "",
             "UTR Image URL": c.utr_image_url or "",
             "Payment Status": c.payment_status or "",
-            "Application Status": c.application_status or "",
-            "Name": c.extracted_name or "",
-            "Mobile": c.mobile or "",
-            "Email": c.email or "",
+            "Status": c.application_status or "",
             "Session ID": c.session_id or "",
             "Owner Company": owner.company_name if owner else "",
             "Confidence": f"{c.confidence * 100:.1f}%" if c.confidence else "",
@@ -942,6 +955,9 @@ async def get_bulk_contacts(
             "pan_number": bc.pan_number,
             "dob": bc.dob,
             "city": bc.city,
+            "company": bc.company,
+            "designation": bc.designation,
+            "payslip_designation": bc.payslip_designation,
             "utr_image_url": bc.utr_image_url,
             "payment_status": bc.payment_status,
             "application_status": bc.application_status,
@@ -1008,6 +1024,9 @@ async def approve_bulk_contact(
         "pan_number": bc.pan_number,
         "dob": bc.dob,
         "city": bc.city,
+        "company": bc.company,
+        "designation": bc.designation,
+        "payslip_designation": bc.payslip_designation,
         "utr_image_url": bc.utr_image_url,
         "payment_status": bc.payment_status,
         "application_status": bc.application_status,
@@ -1122,6 +1141,9 @@ async def approve_multiple_bulk_contacts(
             "pan_number": bc.pan_number,
             "dob": bc.dob,
             "city": bc.city,
+            "company": bc.company,
+            "designation": bc.designation,
+            "payslip_designation": bc.payslip_designation,
             "utr_image_url": bc.utr_image_url,
             "payment_status": bc.payment_status,
             "application_status": bc.application_status,

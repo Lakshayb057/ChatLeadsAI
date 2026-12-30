@@ -24,6 +24,8 @@ interface CompanyUser {
   allow_pan: boolean;
   allow_dob: boolean;
   allow_city: boolean;
+  allow_company: boolean;
+  allow_designation: boolean;
 }
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
@@ -50,6 +52,8 @@ export default function CompaniesPage() {
   const [allowPan, setAllowPan] = useState(true);
   const [allowDob, setAllowDob] = useState(true);
   const [allowCity, setAllowCity] = useState(true);
+  const [allowCompany, setAllowCompany] = useState(true);
+  const [allowDesignation, setAllowDesignation] = useState(true);
   const [formError, setFormError] = useState('');
 
   // Fetch registered companies
@@ -114,6 +118,8 @@ export default function CompaniesPage() {
         allow_pan: allowPan,
         allow_dob: allowDob,
         allow_city: allowCity,
+        allow_company: allowCompany,
+        allow_designation: allowDesignation,
       };
 
       if (!isEditing || password.trim()) {
@@ -152,6 +158,8 @@ export default function CompaniesPage() {
       setAllowPan(true);
       setAllowDob(true);
       setAllowCity(true);
+      setAllowCompany(true);
+      setAllowDesignation(true);
       
       // Refresh list
       fetchCompanies();
@@ -176,6 +184,8 @@ export default function CompaniesPage() {
     setAllowPan(user.allow_pan !== false);
     setAllowDob(user.allow_dob !== false);
     setAllowCity(user.allow_city !== false);
+    setAllowCompany(user.allow_company !== false);
+    setAllowDesignation(user.allow_designation !== false);
     setPassword(''); // leave blank for no change
     setModalOpen(true);
   };
@@ -194,6 +204,8 @@ export default function CompaniesPage() {
     setAllowPan(true);
     setAllowDob(true);
     setAllowCity(true);
+    setAllowCompany(true);
+    setAllowDesignation(true);
     setPassword('');
     setModalOpen(true);
   };
@@ -346,13 +358,15 @@ export default function CompaniesPage() {
                         </div>
                         <div className="flex flex-wrap gap-1">
                           {user.allow_name !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-blue-500/10 text-blue-500 px-1.5 py-0.5 rounded">Name</span>}
-                          {user.allow_mobile !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-500 px-1.5 py-0.5 rounded">Mobile</span>}
+                          {user.allow_mobile !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-emerald-500/10 text-emerald-500 px-1.5 py-0.5 rounded">Mob No</span>}
                           {user.allow_email !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-amber-500/10 text-amber-500 px-1.5 py-0.5 rounded">Email</span>}
-                          {user.allow_arn !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-indigo-500/10 text-indigo-500 px-1.5 py-0.5 rounded">ARN</span>}
-                          {user.allow_pan !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-violet-500/10 text-violet-500 px-1.5 py-0.5 rounded">PAN</span>}
+                          {user.allow_arn !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-indigo-500/10 text-indigo-500 px-1.5 py-0.5 rounded">App No</span>}
+                          {user.allow_pan !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-violet-500/10 text-violet-500 px-1.5 py-0.5 rounded">Pan No</span>}
                           {user.allow_dob !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-cyan-500/10 text-cyan-500 px-1.5 py-0.5 rounded">DOB</span>}
                           {user.allow_city !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-rose-500/10 text-rose-500 px-1.5 py-0.5 rounded">City</span>}
-                          {user.allow_name === false && user.allow_mobile === false && user.allow_email === false && user.allow_arn === false && user.allow_pan === false && user.allow_dob === false && user.allow_city === false && (
+                          {user.allow_company !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-teal-500/10 text-teal-600 px-1.5 py-0.5 rounded">Company</span>}
+                          {user.allow_designation !== false && <span className="text-[8px] font-black uppercase tracking-widest bg-fuchsia-500/10 text-fuchsia-600 px-1.5 py-0.5 rounded">Designation</span>}
+                          {user.allow_name === false && user.allow_mobile === false && user.allow_email === false && user.allow_arn === false && user.allow_pan === false && user.allow_dob === false && user.allow_city === false && user.allow_company === false && user.allow_designation === false && (
                             <span className="text-[8px] font-black uppercase tracking-widest bg-red-500/10 text-red-500 px-1.5 py-0.5 rounded">None Allowed</span>
                           )}
                         </div>
@@ -572,6 +586,34 @@ export default function CompaniesPage() {
                     <div className="flex-1 min-w-0">
                       <p className="font-black text-[var(--text-primary)] text-xs">Extract City</p>
                       <p className="text-[9px] font-medium text-[var(--text-secondary)] mt-0.5">Identify lead city</p>
+                    </div>
+                  </div>
+
+                  {/* Company Name Checkbox */}
+                  <div className="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer hover:bg-opacity-80 transition-all"
+                    style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}
+                    onClick={() => setAllowCompany(v => !v)}>
+                    <input type="checkbox" className="w-4 h-4 rounded text-[var(--purple-mid)] focus:ring-[var(--purple-mid)] cursor-pointer"
+                      checked={allowCompany}
+                      onChange={(e) => e.stopPropagation()}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-black text-[var(--text-primary)] text-xs">Extract Company Name</p>
+                      <p className="text-[9px] font-medium text-[var(--text-secondary)] mt-0.5">Identify employer company</p>
+                    </div>
+                  </div>
+
+                  {/* Designation Checkbox */}
+                  <div className="flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer hover:bg-opacity-80 transition-all sm:col-span-2"
+                    style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}
+                    onClick={() => setAllowDesignation(v => !v)}>
+                    <input type="checkbox" className="w-4 h-4 rounded text-[var(--purple-mid)] focus:ring-[var(--purple-mid)] cursor-pointer"
+                      checked={allowDesignation}
+                      onChange={(e) => e.stopPropagation()}
+                    />
+                    <div className="flex-1 min-w-0">
+                      <p className="font-black text-[var(--text-primary)] text-xs">Extract Designation &amp; Pay Slip</p>
+                      <p className="text-[9px] font-medium text-[var(--text-secondary)] mt-0.5">Identify designation &amp; pay slip role</p>
                     </div>
                   </div>
                 </div>

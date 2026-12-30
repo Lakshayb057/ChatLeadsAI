@@ -135,6 +135,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             allow_pan = owner_user.allow_pan if owner_user else True
             allow_dob = owner_user.allow_dob if owner_user else True
             allow_city = owner_user.allow_city if owner_user else True
+            allow_company = owner_user.allow_company if owner_user else True
+            allow_designation = owner_user.allow_designation if owner_user else True
 
             # Fetch all existing ARNs for this user to match and correct OCR errors
             existing_arns_contacts = db.exec(select(Contact.arn).where(Contact.user_id == session.user_id)).all()
@@ -254,6 +256,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         l_pan = lead.get("pan_number", "absent") if allow_pan else "absent"
                         l_dob = lead.get("dob", "absent") if allow_dob else "absent"
                         l_city = lead.get("city", "absent") if allow_city else "absent"
+                        l_company = lead.get("company", "absent") if allow_company else "absent"
+                        l_designation = lead.get("designation", "absent") if allow_designation else "absent"
+                        l_payslip_designation = lead.get("payslip_designation", "absent") if allow_designation else "absent"
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -267,6 +272,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             "pan_number": l_pan if l_pan != "absent" else None,
                             "dob": l_dob if l_dob != "absent" else None,
                             "city": l_city if l_city != "absent" else None,
+                            "company": l_company if l_company != "absent" else None,
+                            "designation": l_designation if l_designation != "absent" else None,
+                            "payslip_designation": l_payslip_designation if l_payslip_designation != "absent" else None,
                             "utr_image_url": row_utr_url,
                             "payment_status": l_pay if l_pay != "absent" else None,
                             "application_status": l_app if l_app != "absent" else None,
@@ -309,6 +317,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             pan_number = extracted.get('pan_number', 'absent') if allow_pan else 'absent'
             dob = extracted.get('dob', 'absent') if allow_dob else 'absent'
             city = extracted.get('city', 'absent') if allow_city else 'absent'
+            company = extracted.get('company', 'absent') if allow_company else 'absent'
+            designation = extracted.get('designation', 'absent') if allow_designation else 'absent'
+            payslip_designation = extracted.get('payslip_designation', 'absent') if allow_designation else 'absent'
             
             if arn != 'absent' and arn:
                 arn = auto_correct_arn_ocr(arn)
@@ -405,7 +416,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                     "utr_image_url": utr_image_url,
                     "payment_status": payment_status if payment_status != "absent" else None,
                     "application_status": application_status if application_status != "absent" else None,
-                    "company": extracted.get('company', None) if extracted.get('company') != 'absent' else None,
+                    "company": company if company != "absent" else None,
+                    "designation": designation if designation != "absent" else None,
+                    "payslip_designation": payslip_designation if payslip_designation != "absent" else None,
                     "confidence": extracted.get('confidence', 0.5),
                     "lead_score": extracted.get('lead_score', 'Cold'),
                     "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[media message]",
@@ -445,6 +458,9 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         "pan_number": contact_data['pan_number'],
                         "dob": contact_data['dob'],
                         "city": contact_data['city'],
+                        "company": contact_data['company'],
+                        "designation": contact_data['designation'],
+                        "payslip_designation": contact_data['payslip_designation'],
                         "utr_image_url": contact.utr_image_url,
                         "payment_status": contact.payment_status,
                         "application_status": contact.application_status,
