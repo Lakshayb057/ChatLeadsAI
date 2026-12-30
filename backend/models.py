@@ -42,7 +42,6 @@ class Contact(SQLModel, table=True):
     email: Optional[str] = Field(default=None, index=True)
     company: Optional[str] = None
     designation: Optional[str] = Field(default=None, nullable=True)
-    payslip_designation: Optional[str] = Field(default=None, nullable=True)
     confidence: float = 0.0
     source_message: Optional[str] = None
     source_type: str = "whatsapp" # whatsapp, image, etc.
@@ -52,9 +51,6 @@ class Contact(SQLModel, table=True):
     pan_number: Optional[str] = Field(default=None, index=True, nullable=True)
     dob: Optional[str] = Field(default=None, nullable=True)
     city: Optional[str] = Field(default=None, nullable=True)
-    company: Optional[str] = Field(default=None, nullable=True)
-    designation: Optional[str] = Field(default=None, nullable=True)
-    payslip_designation: Optional[str] = Field(default=None, nullable=True)
     utr_image_url: Optional[str] = Field(default=None, nullable=True)
     payment_status: Optional[str] = Field(default=None, nullable=True)
     application_status: Optional[str] = Field(default=None, nullable=True)
@@ -123,7 +119,6 @@ class BulkContact(SQLModel, table=True):
     city: Optional[str] = Field(default=None, nullable=True)
     company: Optional[str] = Field(default=None, nullable=True)
     designation: Optional[str] = Field(default=None, nullable=True)
-    payslip_designation: Optional[str] = Field(default=None, nullable=True)
     utr_image_url: Optional[str] = Field(default=None, nullable=True)
     payment_status: Optional[str] = Field(default=None, nullable=True)
     application_status: Optional[str] = Field(default=None, nullable=True)

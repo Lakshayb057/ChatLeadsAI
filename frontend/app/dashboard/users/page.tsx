@@ -612,8 +612,8 @@ export default function CompaniesPage() {
                       onChange={(e) => e.stopPropagation()}
                     />
                     <div className="flex-1 min-w-0">
-                      <p className="font-black text-[var(--text-primary)] text-xs">Extract Designation &amp; Pay Slip</p>
-                      <p className="text-[9px] font-medium text-[var(--text-secondary)] mt-0.5">Identify designation &amp; pay slip role</p>
+                      <p className="font-black text-[var(--text-primary)] text-xs">Extract Designation</p>
+                      <p className="text-[9px] font-medium text-[var(--text-secondary)] mt-0.5">Identify lead designation</p>
                     </div>
                   </div>
                 </div>

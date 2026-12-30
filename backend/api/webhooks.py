@@ -258,7 +258,6 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         l_city = lead.get("city", "absent") if allow_city else "absent"
                         l_company = lead.get("company", "absent") if allow_company else "absent"
                         l_designation = lead.get("designation", "absent") if allow_designation else "absent"
-                        l_payslip_designation = lead.get("payslip_designation", "absent") if allow_designation else "absent"
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -274,7 +273,6 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             "city": l_city if l_city != "absent" else None,
                             "company": l_company if l_company != "absent" else None,
                             "designation": l_designation if l_designation != "absent" else None,
-                            "payslip_designation": l_payslip_designation if l_payslip_designation != "absent" else None,
                             "utr_image_url": row_utr_url,
                             "payment_status": l_pay if l_pay != "absent" else None,
                             "application_status": l_app if l_app != "absent" else None,
@@ -319,7 +317,6 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             city = extracted.get('city', 'absent') if allow_city else 'absent'
             company = extracted.get('company', 'absent') if allow_company else 'absent'
             designation = extracted.get('designation', 'absent') if allow_designation else 'absent'
-            payslip_designation = extracted.get('payslip_designation', 'absent') if allow_designation else 'absent'
             
             if arn != 'absent' and arn:
                 arn = auto_correct_arn_ocr(arn)
@@ -328,17 +325,21 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
             print(f"📊 Extracted from THIS message - Name: {name}, Mobile: {mobile}, Email: {email}, ARN: {arn}, PAN: {pan_number}, DOB: {dob}, City: {city}")
             
             # 4. Validate and Sanitize extracted data
-            # Rule 1: A valid lead MUST contain contact details (either mobile OR email).
-            # If both are absent, we immediately skip/reject it.
+            # Rule 1: A valid lead MUST contain at least one identifier:
+            # mobile, email, Application Number (ARN), or PAN Number.
             has_contact_info = False
             
             if mobile != "absent" and mobile and len(str(mobile)) >= 8:
                 has_contact_info = True
             if email != "absent" and email and "@" in str(email):
                 has_contact_info = True
+            if arn != "absent" and arn and len(str(arn)) >= 6:
+                has_contact_info = True
+            if pan_number != "absent" and pan_number and len(str(pan_number)) == 10:
+                has_contact_info = True
             
             if not has_contact_info:
-                print(f"⏭️ No contact (mobile) or email (mail) in this message. Skipping as it is not a valid lead.")
+                print(f"⏭️ No contact (mobile), email, ARN, or PAN in this message. Skipping as it is not a valid lead.")
                 return
 
             # Rule 2: Programmatically sanitize and reject irrelevant or generic names.
@@ -384,6 +385,12 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                     if existing_by_email:
                         is_exact_duplicate = True
                         print(f"⚠️ EXACT DUPLICATE: Email {email} already exists in this session (Contact: {existing_by_email.extracted_name})")
+
+                if not is_exact_duplicate and not mobile_norm and (email == "absent" or not email) and arn != "absent" and arn:
+                    existing_by_arn = next((c for c in session_contacts_all if c.arn and c.arn == arn), None)
+                    if existing_by_arn:
+                        is_exact_duplicate = True
+                        print(f"⚠️ EXACT DUPLICATE: ARN {arn} already exists in this session (Contact: {existing_by_arn.extracted_name})")
                 
                 # If exact duplicate, skip (don't update, don't create new)
                 if is_exact_duplicate:
@@ -418,7 +425,6 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                     "application_status": application_status if application_status != "absent" else None,
                     "company": company if company != "absent" else None,
                     "designation": designation if designation != "absent" else None,
-                    "payslip_designation": payslip_designation if payslip_designation != "absent" else None,
                     "confidence": extracted.get('confidence', 0.5),
                     "lead_score": extracted.get('lead_score', 'Cold'),
                     "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[media message]",
@@ -460,7 +466,6 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         "city": contact_data['city'],
                         "company": contact_data['company'],
                         "designation": contact_data['designation'],
-                        "payslip_designation": contact_data['payslip_designation'],
                         "utr_image_url": contact.utr_image_url,
                         "payment_status": contact.payment_status,
                         "application_status": contact.application_status,

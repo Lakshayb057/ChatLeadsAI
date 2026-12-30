@@ -57,7 +57,6 @@ class ContactUpdate(BaseModel):
     email: Optional[str] = None
     company: Optional[str] = None
     designation: Optional[str] = None
-    payslip_designation: Optional[str] = None
     lead_score: Optional[str] = None
     arn: Optional[str] = None
     pan_number: Optional[str] = None
@@ -196,7 +195,6 @@ def get_contacts(
             "application_status": c.application_status,
             "company": c.company if (is_admin or current_user.allow_company) else None,
             "designation": c.designation if (is_admin or current_user.allow_designation) else None,
-            "payslip_designation": c.payslip_designation if (is_admin or current_user.allow_designation) else None,
             "lead_score": c.lead_score,
             "confidence": c.confidence,
             "source_message": c.source_message,
@@ -333,7 +331,6 @@ async def export_contacts(
         arn_val = (c.arn if c.arn and c.arn != 'absent' else '') if (is_admin or current_user.allow_arn) else ''
         company_val = (c.company or '') if (is_admin or current_user.allow_company) else ''
         designation_val = (c.designation or '') if (is_admin or current_user.allow_designation) else ''
-        payslip_desig_val = (c.payslip_designation or '') if (is_admin or current_user.allow_designation) else ''
         src_msg = c.source_message or ''
         data.append({
             "Session ID": c.session_id or 'default',
@@ -343,7 +340,6 @@ async def export_contacts(
             "Mob No": mobile_val,
             "DOB": (c.dob or '') if (is_admin or current_user.allow_dob) else '',
             "Company Name": company_val,
-            "Designation as per PAY SLIP": payslip_desig_val,
             "Designation": designation_val,
             "Email": email_val,
             "City": (c.city or '') if (is_admin or current_user.allow_city) else '',
@@ -831,7 +827,6 @@ async def export_matched_contacts(
             "Mob No": c.mobile or "",
             "DOB": c.dob or "",
             "Company Name": c.company or "",
-            "Designation as per PAY SLIP": c.payslip_designation or "",
             "Designation": c.designation or "",
             "Email": c.email or "",
             "City": c.city or "",
@@ -957,7 +952,6 @@ async def get_bulk_contacts(
             "city": bc.city,
             "company": bc.company,
             "designation": bc.designation,
-            "payslip_designation": bc.payslip_designation,
             "utr_image_url": bc.utr_image_url,
             "payment_status": bc.payment_status,
             "application_status": bc.application_status,
@@ -1026,7 +1020,6 @@ async def approve_bulk_contact(
         "city": bc.city,
         "company": bc.company,
         "designation": bc.designation,
-        "payslip_designation": bc.payslip_designation,
         "utr_image_url": bc.utr_image_url,
         "payment_status": bc.payment_status,
         "application_status": bc.application_status,
@@ -1143,7 +1136,6 @@ async def approve_multiple_bulk_contacts(
             "city": bc.city,
             "company": bc.company,
             "designation": bc.designation,
-            "payslip_designation": bc.payslip_designation,
             "utr_image_url": bc.utr_image_url,
             "payment_status": bc.payment_status,
             "application_status": bc.application_status,

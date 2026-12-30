@@ -189,13 +189,12 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
         - Carefully scan any text in the image or message for **Application Status** (e.g., "We are now validating your application and it will take 12-24 hours", "We are now validating your application and will update you through SMS, post approval", "Approved", "Submitted", "In Progress", "Under Review", "Pending", "Thank You for Applying", "Application Received", "Verified", "Completed", "Rejected", "Declined") and copy the **exact complete full-sentence status text** across all wrapped lines as written on the image/message—NEVER cut off or truncate a sentence mid-way at a line break—or "absent" if not mentioned.
 
         RULES FOR PAN, DOB, CITY, COMPANY & DESIGNATION EXTRACTION (TEXT MESSAGE PRIORITY):
-        - **TEXT MESSAGE PRIORITY**: If BOTH a text message/caption and an image are provided, ALWAYS prioritize values present in the **text message** first for `name`, `mobile`, `email`, `pan_number`, `dob`, `city`, `company`, `designation`, and `payslip_designation`; only fall back to the image if a field is missing from the text message.
+        - **TEXT MESSAGE PRIORITY**: If BOTH a text message/caption and an image are provided, ALWAYS prioritize values present in the **text message** first for `name`, `mobile`, `email`, `pan_number`, `dob`, `city`, `company`, and `designation`; only fall back to the image if a field is missing from the text message.
         - **pan_number**: Extract a valid 10-character Indian PAN Card number (5 uppercase letters + 4 digits + 1 uppercase letter, e.g., `ICQPM1899R`, `DUTFJ2635P`). Return `"absent"` if no valid PAN is present.
         - **dob**: Extract the person's Date of Birth (not today's transaction/screenshot date) and format it as `DD/MM/YYYY` (accepting inputs like `24/12/1995`, `24-12-1995`, `1995-12-24`, `24 Dec 1995`, `24/12/95`). Return `"absent"` if not found.
         - **city**: Extract the person's City/Location name (e.g., `Hyderabad`, `New Delhi`, `Mumbai`, `Jaipur`) from the text message or image. Do NOT extract labels like `Digilocker`, `India`, or `KYC`. Return `"absent"` if not found.
         - **company**: Extract the lead's employer / Company Name (e.g., `Dabur`, `TCS`, `Infosys`) from the text message or pay slip / ID image. Return `"absent"` if not found.
         - **designation**: Extract the lead's Designation / job title (e.g., `Sales Executive`, `Manager`, `Software Engineer`) from the text message or image. Return `"absent"` if not found.
-        - **payslip_designation**: If a pay slip image or text specifically mentions `Designation as per PAY SLIP` or shows a designation on a Pay Slip, extract that exact designation; otherwise `"absent"`.
 
         RULES FOR NAME EXTRACTION:
         - The name MUST be a real person's name or a business owner's name.
@@ -223,7 +222,6 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
            - city: The extracted City name or "absent".
            - company: The extracted employer / Company Name or "absent".
            - designation: The extracted Designation / job title or "absent".
-           - payslip_designation: The extracted Designation as per PAY SLIP or "absent".
            - payment_status: The extracted payment/transaction status (e.g. "Paid", "Success", "Pending", "Failed") or "absent".
            - application_status: The extracted application status (e.g. "Approved", "Submitted", "Pending", "Rejected") or "absent".
         3. confidence: 0.0 to 1.0 (overall confidence of extraction).
@@ -247,7 +245,6 @@ def get_system_prompt(text_content: str, context: Optional[str] = None) -> str:
                     "city": "string or \"absent\"",
                     "company": "string or \"absent\"",
                     "designation": "string or \"absent\"",
-                    "payslip_designation": "string or \"absent\"",
                     "payment_status": "string or \"absent\"",
                     "application_status": "string or \"absent\""
                 }}
@@ -405,7 +402,6 @@ class ExtractorService:
                         'city': result.get('city', 'absent'),
                         'company': result.get('company', 'absent'),
                         'designation': result.get('designation', 'absent'),
-                        'payslip_designation': result.get('payslip_designation', 'absent'),
                         'payment_status': result.get('payment_status', 'absent'),
                         'application_status': result.get('application_status', 'absent')
                     }]
@@ -428,7 +424,6 @@ class ExtractorService:
                     l_city = validate_and_normalize_city(lead.get('city', 'absent'))
                     l_company = clean_optional_text_field(lead.get('company', 'absent'))
                     l_designation = clean_optional_text_field(lead.get('designation', 'absent'))
-                    l_payslip_designation = clean_optional_text_field(lead.get('payslip_designation', 'absent'))
                     l_payment_status = str(lead.get('payment_status') or 'absent').strip() or 'absent'
                     l_application_status = str(lead.get('application_status') or 'absent').strip() or 'absent'
                     
@@ -477,7 +472,6 @@ class ExtractorService:
                         'city': l_city,
                         'company': l_company,
                         'designation': l_designation,
-                        'payslip_designation': l_payslip_designation,
                         'payment_status': l_payment_status,
                         'application_status': l_application_status
                     })
@@ -505,7 +499,6 @@ class ExtractorService:
                     result['city'] = first['city']
                     result['company'] = first['company']
                     result['designation'] = first['designation']
-                    result['payslip_designation'] = first['payslip_designation']
                     result['payment_status'] = first['payment_status']
                     result['application_status'] = first['application_status']
                 else:
@@ -518,7 +511,6 @@ class ExtractorService:
                     result['city'] = 'absent'
                     result['company'] = 'absent'
                     result['designation'] = 'absent'
-                    result['payslip_designation'] = 'absent'
                 
                 print(f"✅ Extraction Complete: is_excel_screenshot={result.get('is_excel_screenshot')}, leads_count={len(result.get('leads', []))}")
             return result
@@ -611,13 +603,20 @@ class ExtractorService:
                     arn = corrected
                     break
 
-        # NEW RULE: If neither mobile nor email are present, immediately reject as not a valid lead!
-        if mobile == "absent" and email == "absent":
+        pan_number = extract_pan_from_text(clean_text)
+
+        # Reject only if mobile, email, ARN, and PAN are all absent
+        if mobile == "absent" and email == "absent" and arn == "absent" and pan_number == "absent":
             return {
                 "name": "absent",
                 "mobile": "absent",
                 "email": "absent",
                 "arn": "absent",
+                "pan_number": "absent",
+                "dob": "absent",
+                "city": "absent",
+                "company": "absent",
+                "designation": "absent",
                 "lead_score": "Cold",
                 "confidence": 0.0
             }
@@ -702,13 +701,8 @@ class ExtractorService:
         if comp_match:
             company = clean_optional_text_field(comp_match.group(1))
 
-        payslip_designation = "absent"
-        ps_match = re.search(r'(?i)designation\s+as\s+per\s+pay\s*slip\s*[:\-]\s*([^\n\r]{2,60})', clean_text)
-        if ps_match:
-            payslip_designation = clean_optional_text_field(ps_match.group(1))
-
         designation = "absent"
-        des_match = re.search(r'(?i)(?:^|\n)\s*designation\s*[:\-]\s*([^\n\r]{2,60})', clean_text)
+        des_match = re.search(r'(?i)(?:^|\n)\s*designation(?:\s+as\s+per\s+pay\s*slip)?\s*[:\-]\s*([^\n\r]{2,60})', clean_text)
         if des_match:
             designation = clean_optional_text_field(des_match.group(1))
 
@@ -722,7 +716,6 @@ class ExtractorService:
             "city": "absent",
             "company": company,
             "designation": designation,
-            "payslip_designation": payslip_designation,
             "confidence": confidence
         }
 

@@ -27,7 +27,6 @@ interface Lead {
   application_status?: string | null;
   company: string;
   designation?: string | null;
-  payslip_designation?: string | null;
   lead_score: string;
   confidence: number;
   source_message: string;
@@ -158,7 +157,6 @@ export default function LeadsPage() {
   const [editEmail, setEditEmail] = useState('');
   const [editCompany, setEditCompany] = useState('');
   const [editDesignation, setEditDesignation] = useState('');
-  const [editPayslipDesignation, setEditPayslipDesignation] = useState('');
   const [editArn, setEditArn] = useState('');
   const [editPanNumber, setEditPanNumber] = useState('');
   const [editDob, setEditDob] = useState('');
@@ -173,7 +171,6 @@ export default function LeadsPage() {
     setEditEmail(lead.email || '');
     setEditCompany(lead.company || '');
     setEditDesignation(lead.designation || '');
-    setEditPayslipDesignation(lead.payslip_designation || '');
     setEditArn(lead.arn || '');
     setEditPanNumber(lead.pan_number || '');
     setEditDob(lead.dob || '');
@@ -201,7 +198,6 @@ export default function LeadsPage() {
           email: editEmail,
           company: editCompany,
           designation: editDesignation.trim() || null,
-          payslip_designation: editPayslipDesignation.trim() || null,
           arn: editArn,
           pan_number: editPanNumber.trim().toUpperCase() || null,
           dob: editDob.trim() || null,
@@ -464,27 +460,15 @@ export default function LeadsPage() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Designation as per PAY SLIP</label>
-                  <input 
-                    type="text" 
-                    value={editPayslipDesignation} 
-                    onChange={e => setEditPayslipDesignation(e.target.value)}
-                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
-                    placeholder="e.g. Senior Executive"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Designation</label>
-                  <input 
-                    type="text" 
-                    value={editDesignation} 
-                    onChange={e => setEditDesignation(e.target.value)}
-                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
-                    placeholder="e.g. Sales Executive"
-                  />
-                </div>
+              <div>
+                <label className="block text-[9px] md:text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>Designation</label>
+                <input 
+                  type="text" 
+                  value={editDesignation} 
+                  onChange={e => setEditDesignation(e.target.value)}
+                  className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
+                  placeholder="e.g. Sales Executive"
+                />
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -941,10 +925,6 @@ export default function LeadsPage() {
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Company Name</p>
                 <p className="font-bold text-[var(--text-primary)]">{viewLead.company || '—'}</p>
-              </div>
-              <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
-                <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Designation as per PAY SLIP</p>
-                <p className="font-bold text-[var(--text-primary)]">{viewLead.payslip_designation || '—'}</p>
               </div>
               <div className="p-3.5 rounded-2xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
                 <p className="text-[9px] font-black uppercase tracking-widest mb-1" style={{ color: 'var(--text-muted)' }}>Designation</p>
@@ -1483,16 +1463,6 @@ function LeadCard({ lead, index, isSuperAdmin, onView, onDelete, onEdit }: {
               <span className="text-sm truncate" style={{ color: lead.designation ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
                 <strong className="font-black">Designation:</strong>{' '}
                 <span className="font-bold">{lead.designation || '—'}</span>
-              </span>
-            </div>
-            <div className="flex items-center gap-2.5 min-w-0 sm:col-span-2">
-              <div className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
-                style={{ background: 'var(--bg-hover)', color: 'var(--text-muted)' }}>
-                <Briefcase size={14} />
-              </div>
-              <span className="text-sm truncate" style={{ color: lead.payslip_designation ? 'var(--text-primary)' : 'var(--text-ghost)' }}>
-                <strong className="font-black">Designation as per PAY SLIP:</strong>{' '}
-                <span className="font-bold">{lead.payslip_designation || '—'}</span>
               </span>
             </div>
             <div className="flex items-center gap-2.5 min-w-0">
