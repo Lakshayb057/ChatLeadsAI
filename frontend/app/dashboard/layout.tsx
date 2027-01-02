@@ -124,7 +124,8 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
           router.replace('/dashboard');
           return;
         }
-        if (pathname.startsWith('/dashboard/settings') && searchParams.get('tab') !== 'agents') {
+        const settingsTab = searchParams.get('tab');
+        if (pathname.startsWith('/dashboard/settings') && settingsTab !== 'agents' && settingsTab !== 'alerts') {
           router.replace('/dashboard/settings?tab=agents');
           return;
         }
