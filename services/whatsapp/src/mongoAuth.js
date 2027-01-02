@@ -3,38 +3,57 @@ const { initAuthCreds, BufferJSON, proto } = require("@whiskeysockets/baileys");
 
 let clientPromise = null;
 let collectionPromise = null;
+let messagesCollectionPromise = null;
 
 function getMongoUri() {
   return (process.env.MONGODB_URI || process.env.DATABASE_URL || "").trim();
+}
+
+async function getDb() {
+  const uri = getMongoUri();
+  if (!uri) {
+    throw new Error("MONGODB_URI or DATABASE_URL is not set");
+  }
+
+  if (!clientPromise) {
+    const client = new MongoClient(uri);
+    clientPromise = client.connect();
+  }
+
+  const client = await clientPromise;
+  let dbName = "chatleads";
+  if (uri.includes("mongodb.net/")) {
+    const afterHost = uri.split("mongodb.net/")[1].split("?")[0].replace(/^\/+|\/+$/g, "");
+    if (afterHost) dbName = afterHost;
+  }
+  return client.db(dbName);
 }
 
 async function getAuthCollection() {
   if (collectionPromise) return collectionPromise;
 
   collectionPromise = (async () => {
-    const uri = getMongoUri();
-    if (!uri) {
-      throw new Error("MONGODB_URI or DATABASE_URL is not set");
-    }
-
-    if (!clientPromise) {
-      const client = new MongoClient(uri);
-      clientPromise = client.connect();
-    }
-
-    const client = await clientPromise;
-    let dbName = "chatleads";
-    if (uri.includes("mongodb.net/")) {
-      const afterHost = uri.split("mongodb.net/")[1].split("?")[0].replace(/^\/+|\/+$/g, "");
-      if (afterHost) dbName = afterHost;
-    }
-
-    const col = client.db(dbName).collection("wa_auth");
+    const db = await getDb();
+    const col = db.collection("wa_auth");
     await col.createIndex({ sessionId: 1 });
     return col;
   })();
 
   return collectionPromise;
+}
+
+async function getMessagesCollection() {
+  if (messagesCollectionPromise) return messagesCollectionPromise;
+
+  messagesCollectionPromise = (async () => {
+    const db = await getDb();
+    const col = db.collection("wa_messages");
+    await col.createIndex({ sessionId: 1, messageTimestamp: 1 });
+    await col.createIndex({ createdAt: 1 }, { expireAfterSeconds: 30 * 24 * 60 * 60 });
+    return col;
+  })();
+
+  return messagesCollectionPromise;
 }
 
 async function useMongoDBAuthState(sessionId) {
@@ -150,9 +169,51 @@ async function listMongoAuthSessions() {
   }
 }
 
+async function saveArchivedMessage(sessionId, msgId, payload) {
+  try {
+    if (!getMongoUri() || !msgId) return;
+    const col = await getMessagesCollection();
+    const docId = `${sessionId}:${msgId}`;
+    await col.replaceOne(
+      { _id: docId },
+      {
+        _id: docId,
+        sessionId,
+        msgId,
+        messageTimestamp: Number(payload.message_timestamp || Math.floor(Date.now() / 1000)),
+        payload,
+        createdAt: new Date(),
+      },
+      { upsert: true }
+    );
+  } catch (err) {
+    console.error(`[${sessionId}] ⚠️ Failed to archive message:`, err.message);
+  }
+}
+
+async function getArchivedMessages(sessionId, startTs, endTs) {
+  try {
+    if (!getMongoUri()) return [];
+    const col = await getMessagesCollection();
+    const filter = {
+      messageTimestamp: { $gte: Number(startTs), $lte: Number(endTs) },
+    };
+    if (sessionId) {
+      filter.sessionId = sessionId;
+    }
+    const docs = await col.find(filter).sort({ messageTimestamp: 1 }).toArray();
+    return docs.map((d) => d.payload).filter(Boolean);
+  } catch (err) {
+    console.error("⚠️ Failed to query archived messages:", err.message);
+    return [];
+  }
+}
+
 module.exports = {
   useMongoDBAuthState,
   clearMongoAuth,
   listMongoAuthSessions,
+  saveArchivedMessage,
+  getArchivedMessages,
   getMongoUri,
 };

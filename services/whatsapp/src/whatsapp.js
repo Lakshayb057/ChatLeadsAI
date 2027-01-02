@@ -15,7 +15,7 @@ const { useMongoDBAuthState, clearMongoAuth, getMongoUri } = require("./mongoAut
 
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://localhost:8000').replace(/\/$/, '');
 
-async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
+async function connectWhatsApp(sessionId, onMessage, onStatusChange, onHistoryMessages) {
   const authPath = path.join(__dirname, `../auth/${sessionId}`);
   const useMongo = Boolean(getMongoUri());
 
@@ -104,12 +104,19 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
       // Deep Handshake: Verify session is actually ready
       setTimeout(async () => {
         try {
+          const rawId = sock.user?.id || "";
+          const phoneNumber = rawId ? rawId.split(':')[0].split('@')[0] : null;
+          const waName = sock.user?.name || null;
+          const platform = sock.authState?.creds?.platform || "WhatsApp";
           await postWithRetry(`${BACKEND_URL}/sessions/update-qr`, {
             session_id: sessionId,
             qr_code: "",
-            status: "connected"
+            status: "connected",
+            phone_number: phoneNumber,
+            wa_name: waName,
+            platform: platform
           });
-          console.log(`[${sessionId}] 🚀 Fleet synchronization complete.`);
+          console.log(`[${sessionId}] 🚀 Fleet synchronization complete. (${phoneNumber || 'unknown'})`);
         } catch (err) {
           console.error(`[${sessionId}] Sync failed:`, err.message);
         }
@@ -123,6 +130,13 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange) {
   sock.ev.on("messages.upsert", async (m) => {
     console.log(`[${sessionId}] 📥 Raw Upsert: Type=${m.type}, Messages=${m.messages?.length}`);
     if (onMessage) onMessage(sock, m);
+  });
+
+  // Capture history sync messages for downtime recovery archive
+  sock.ev.on("messaging-history.set", async ({ messages }) => {
+    if (messages && messages.length > 0 && onHistoryMessages) {
+      onHistoryMessages(sock, messages);
+    }
   });
 
   return sock;

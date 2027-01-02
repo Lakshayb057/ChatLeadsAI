@@ -47,6 +47,15 @@ class QRSync(BaseModel):
     session_id: str
     qr_code: str
     status: Optional[str] = "linking"
+    phone_number: Optional[str] = None
+    wa_name: Optional[str] = None
+    platform: Optional[str] = None
+
+
+class BackfillRequest(BaseModel):
+    session_id: Optional[str] = None
+    start_time: str
+    end_time: str
 
 @router.get("/internal/fleet")
 async def internal_fleet_sessions(
@@ -85,6 +94,9 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
                 session_id=data.session_id, 
                 status=data.status or "linking",
                 qr_code=data.qr_code,
+                phone_number=data.phone_number,
+                wa_name=data.wa_name,
+                platform=data.platform,
                 last_seen=datetime.datetime.utcnow()
             )
             db.add(session)
@@ -92,6 +104,16 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
             print(f"Updating existing session: {data.session_id}")
             session.qr_code = data.qr_code
             session.status = data.status or "linking"
+            if data.phone_number is not None:
+                session.phone_number = data.phone_number
+            if data.wa_name is not None:
+                session.wa_name = data.wa_name
+            if data.platform is not None:
+                session.platform = data.platform
+            if data.status == "disconnected":
+                session.phone_number = None
+                session.wa_name = None
+                session.platform = None
             session.last_seen = datetime.datetime.utcnow()
             db.add(session)
         
@@ -260,7 +282,7 @@ async def list_sessions(
     result = []
     for s in sessions:
         owner = db.get(User, s.user_id)
-        result.append({
+        item = {
             "id": s.id,
             "session_id": s.session_id,
             "status": s.status,
@@ -270,7 +292,12 @@ async def list_sessions(
             "owner_company": owner.company_name if owner else None,
             "owner_name": owner.display_name if owner else None,
             "owner_email": owner.email if owner else None,
-        })
+        }
+        if current_user.role == "superadmin":
+            item["phone_number"] = s.phone_number
+            item["wa_name"] = s.wa_name
+            item["platform"] = s.platform
+        result.append(item)
     cache_set(cache_key, result, ttl_seconds=15)
     return result
 
@@ -316,3 +343,33 @@ async def delete_session(
     except Exception as e:
         db.rollback()
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/backfill")
+async def backfill_session_messages(
+    payload: BackfillRequest,
+    current_user: User = Depends(get_current_user)
+):
+    if current_user.role != "superadmin":
+        raise HTTPException(status_code=403, detail="Forbidden: Super Admin only")
+
+    try:
+        start_dt = datetime.datetime.fromisoformat(payload.start_time.replace("Z", "+00:00"))
+        end_dt = datetime.datetime.fromisoformat(payload.end_time.replace("Z", "+00:00"))
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid start_time or end_time format")
+
+    if start_dt > end_dt:
+        raise HTTPException(status_code=400, detail="start_time must be before end_time")
+
+    try:
+        res = await call_whatsapp_hub("sessions/backfill", {
+            "session_id": payload.session_id or None,
+            "start_ts": int(start_dt.timestamp()),
+            "end_ts": int(end_dt.timestamp())
+        })
+        cache_invalidate_prefix("contacts:")
+        cache_invalidate_prefix("stats:")
+        return res.json()
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"WhatsApp Hub backfill failed: {e}")

@@ -4,7 +4,7 @@ import React, { useEffect, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
   Smartphone, ShieldCheck, Zap, Loader2, Lock,
-  Wifi, Plus, Trash2, Server, X, Briefcase, Users, ChevronDown, ChevronUp, RotateCcw
+  Wifi, Plus, Trash2, Server, X, Briefcase, Users, ChevronDown, ChevronUp, RotateCcw, History, Phone
 } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { TopBarActions } from '../HeaderContext';
@@ -16,6 +16,9 @@ interface Session {
   session_id: string;
   status: string;
   qr_code: string | null;
+  phone_number?: string | null;
+  wa_name?: string | null;
+  platform?: string | null;
   last_seen: string;
   user_id: number;
   owner_company: string | null;
@@ -39,8 +42,8 @@ function ClockIcon({ size, className }: { size: number; className?: string }) {
   );
 }
 
-function SessionCard({ session, onDelete, onReset, isDeleting, isResetting }: {
-  session: Session; onDelete: () => void; onReset: () => void; isDeleting: boolean; isResetting: boolean;
+function SessionCard({ session, onDelete, onReset, isDeleting, isResetting, isSuperAdmin }: {
+  session: Session; onDelete: () => void; onReset: () => void; isDeleting: boolean; isResetting: boolean; isSuperAdmin?: boolean;
 }) {
   const isConnected = session.status === 'connected';
   const isDisconnected = session.status === 'disconnected';
@@ -138,6 +141,26 @@ function SessionCard({ session, onDelete, onReset, isDeleting, isResetting }: {
               style={{ background: 'rgba(16,185,129,0.05)', border: '1px solid rgba(16,185,129,0.15)', color: '#059669' }}>
               <Wifi size={12} className="md:w-3.5 md:h-3.5" /> Live Sync
             </div>
+            {isSuperAdmin && (session.phone_number || session.wa_name || session.platform) && (
+              <div className="mt-2 p-2.5 rounded-xl border text-left space-y-1 text-[11px]"
+                style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                {session.phone_number && (
+                  <p className="font-black text-[var(--text-primary)] flex items-center gap-1.5">
+                    <Phone size={11} className="text-[#2563eb] shrink-0" /> +{session.phone_number}
+                  </p>
+                )}
+                {session.wa_name && (
+                  <p className="font-bold text-[var(--text-secondary)] truncate">
+                    Profile: <span className="text-[var(--text-primary)]">{session.wa_name}</span>
+                  </p>
+                )}
+                {session.platform && (
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+                    Platform: {session.platform}
+                  </p>
+                )}
+              </div>
+            )}
           </div>
         ) : hasQR ? (
           <div className="text-center space-y-4 md:space-y-5">
@@ -287,6 +310,7 @@ function CompanyGroupBlock({ group, deletingSessionId, resettingSessionId, onDel
                 onReset={() => onReset(s.session_id)}
                 isDeleting={deletingSessionId === s.session_id}
                 isResetting={resettingSessionId === s.session_id}
+                isSuperAdmin={true}
               />
             ))}
           </motion.div>
@@ -304,6 +328,12 @@ export default function WhatsAppPage() {
   const [newSessionId, setNewSessionId] = useState('');
   const [deletingSessionId, setDeletingSessionId] = useState<string | null>(null);
   const [resettingSessionId, setResettingSessionId] = useState<string | null>(null);
+  const [showBackfillModal, setShowBackfillModal] = useState(false);
+  const [backfillSessionId, setBackfillSessionId] = useState('');
+  const [backfillStart, setBackfillStart] = useState('');
+  const [backfillEnd, setBackfillEnd] = useState('');
+  const [backfillLoading, setBackfillLoading] = useState(false);
+  const [backfillResult, setBackfillResult] = useState<{ scanned: number; forwarded: number } | null>(null);
   const [maxSessions, setMaxSessions] = useState(5);
   const [role, setRole] = useState('user');
 
@@ -395,6 +425,33 @@ export default function WhatsAppPage() {
     finally { setResettingSessionId(null); }
   };
 
+  const handleBackfill = async () => {
+    if (!backfillStart || !backfillEnd) {
+      alert('Please select both From and To date/time.');
+      return;
+    }
+    setBackfillLoading(true);
+    setBackfillResult(null);
+    try {
+      const res = await fetch(`${apiUrl}/sessions/backfill`, {
+        method: 'POST',
+        headers: getHeaders(),
+        body: JSON.stringify({
+          session_id: backfillSessionId || null,
+          start_time: new Date(backfillStart).toISOString(),
+          end_time: new Date(backfillEnd).toISOString(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Backfill failed');
+      setBackfillResult({ scanned: data.scanned || 0, forwarded: data.forwarded || 0 });
+    } catch (e: any) {
+      alert(e.message || 'Failed to recover missed leads.');
+    } finally {
+      setBackfillLoading(false);
+    }
+  };
+
   // Group sessions by company (superadmin view)
   const companyGroups: CompanyGroup[] = React.useMemo(() => {
     if (!isSuperAdmin) return [];
@@ -470,6 +527,101 @@ export default function WhatsAppPage() {
         )}
       </AnimatePresence>
 
+      {/* Superadmin Downtime Lead Recovery Drawer */}
+      {isSuperAdmin && showBackfillModal && (
+        <div
+          className="fixed inset-0 z-[105] flex justify-end p-0"
+          style={{ background: 'rgba(17,11,41,0.45)', backdropFilter: 'blur(8px)' }}
+          onClick={() => setShowBackfillModal(false)}>
+          <div
+            className="w-full sm:max-w-md h-full p-6 sm:p-8 space-y-6 overflow-y-auto custom-scrollbar shadow-2xl flex flex-col justify-between"
+            style={{ background: 'var(--bg-deep)', borderLeft: '1px solid var(--border-bright)' }}
+            onClick={e => e.stopPropagation()}>
+            <div className="space-y-5">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h3 className="text-xl font-black text-[var(--text-primary)]">Recover Missed Leads</h3>
+                  <p className="text-xs mt-1" style={{ color: 'var(--text-secondary)' }}>
+                    Scan messages received during server downtime and save leads with their original received date &amp; time.
+                  </p>
+                </div>
+                <button onClick={() => setShowBackfillModal(false)}
+                  className="w-8 h-8 rounded-lg flex items-center justify-center shrink-0"
+                  style={{ background: 'var(--bg-hover)', color: 'var(--text-ghost)' }}>
+                  <X size={14} />
+                </button>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                    Connected Device / Session
+                  </label>
+                  <select
+                    value={backfillSessionId}
+                    onChange={e => setBackfillSessionId(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs">
+                    <option value="">All Connected Sessions</option>
+                    {sessions.map(s => (
+                      <option key={s.id} value={s.session_id}>
+                        {s.session_id}{s.phone_number ? ` (+${s.phone_number})` : ''}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                    Downtime Start (From)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={backfillStart}
+                    onChange={e => setBackfillStart(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[10px] font-black uppercase tracking-wider mb-1.5" style={{ color: 'var(--text-muted)' }}>
+                    Downtime End (To)
+                  </label>
+                  <input
+                    type="datetime-local"
+                    value={backfillEnd}
+                    onChange={e => setBackfillEnd(e.target.value)}
+                    className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs"
+                  />
+                </div>
+              </div>
+
+              {backfillResult && (
+                <div className="p-4 rounded-2xl border space-y-1"
+                  style={{ background: 'rgba(16,185,129,0.06)', borderColor: 'rgba(16,185,129,0.2)' }}>
+                  <p className="text-xs font-black text-emerald-700">Recovery Scan Complete</p>
+                  <p className="text-[11px] font-bold text-[var(--text-secondary)]">
+                    Scanned <span className="text-[var(--text-primary)]">{backfillResult.scanned}</span> archived messages &amp; queued <span className="text-[var(--text-primary)]">{backfillResult.forwarded}</span> for lead extraction.
+                  </p>
+                </div>
+              )}
+            </div>
+
+            <div className="flex gap-3 pt-4 border-t" style={{ borderColor: 'var(--border-subtle)' }}>
+              <button onClick={() => setShowBackfillModal(false)}
+                className="flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest"
+                style={{ background: 'var(--bg-hover)', border: '1px solid var(--border-subtle)', color: 'var(--text-muted)' }}>
+                Close
+              </button>
+              <button onClick={handleBackfill} disabled={backfillLoading}
+                className="btn-primary flex-1 py-3.5 rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 disabled:opacity-50">
+                {backfillLoading ? <Loader2 size={14} className="animate-spin" /> : <History size={14} />}
+                {backfillLoading ? 'Scanning...' : 'Scan & Recover'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       <TopBarActions>
         {!isSuperAdmin && (
           <div className="hidden sm:flex rounded-xl px-3.5 py-2 flex-col justify-center min-w-[160px]"
@@ -505,6 +657,19 @@ export default function WhatsAppPage() {
               <span className="text-[9px] font-black uppercase tracking-widest" style={{ color: 'var(--text-muted)' }}>Live</span>
             </div>
           </div>
+        )}
+
+        {isSuperAdmin && (
+          <button
+            onClick={() => {
+              setBackfillResult(null);
+              setShowBackfillModal(true);
+            }}
+            className="px-3.5 md:px-4 py-2.5 rounded-xl font-black text-xs flex items-center gap-2 transition-all"
+            style={{ background: 'rgba(37,99,235,0.08)', border: '1px solid rgba(37,99,235,0.2)', color: 'var(--purple-mid)' }}>
+            <History size={15} />
+            Recover Missed Leads
+          </button>
         )}
 
         <button

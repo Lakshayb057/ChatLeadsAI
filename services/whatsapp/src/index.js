@@ -14,7 +14,7 @@ const express = require('express');
 const axios = require('axios');
 const path = require('path');
 const fs = require('fs');
-const { clearMongoAuth, listMongoAuthSessions } = require('./mongoAuth');
+const { clearMongoAuth, listMongoAuthSessions, saveArchivedMessage, getArchivedMessages } = require('./mongoAuth');
 
 const sessions = new Map(); // Store active socket instances
 const startingSessions = new Set(); // Guard against race conditions
@@ -50,6 +50,11 @@ async function createSession(sessionId) {
           console.log(`[${sessionId}] ✅ Reconnected internally, updating active session map.`);
           sessions.set(sessionId, newSock);
         }
+      },
+      async (sock, historyMsgs) => {
+        for (const msg of historyMsgs) {
+          await archiveOnlyMessage(sessionId, sock, msg);
+        }
       }
     );
 
@@ -59,6 +64,92 @@ async function createSession(sessionId) {
   }
 }
 
+function unwrapMessageContent(rawMsg) {
+  let messageContent = rawMsg;
+  while (
+    messageContent?.ephemeralMessage?.message ||
+    messageContent?.viewOnceMessage?.message ||
+    messageContent?.viewOnceMessageV2?.message ||
+    messageContent?.viewOnceMessageV2Extension?.message ||
+    messageContent?.documentWithCaptionMessage?.message
+  ) {
+    messageContent =
+      messageContent.ephemeralMessage?.message ||
+      messageContent.viewOnceMessage?.message ||
+      messageContent.viewOnceMessageV2?.message ||
+      messageContent.viewOnceMessageV2Extension?.message ||
+      messageContent.documentWithCaptionMessage?.message;
+  }
+  return messageContent;
+}
+
+function getMessageTimestampSeconds(msg) {
+  const raw = msg?.messageTimestamp;
+  if (!raw) return Math.floor(Date.now() / 1000);
+  if (typeof raw === 'number') return raw;
+  if (typeof raw === 'object' && typeof raw.low === 'number') return raw.low;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? parsed : Math.floor(Date.now() / 1000);
+}
+
+async function buildMessagePayload(sessionId, sock, msg, downloadMedia = true) {
+  if (!msg?.message) return null;
+  const jid = msg.key?.remoteJid;
+  if (!jid || msg.key?.fromMe) return null;
+
+  const messageContent = unwrapMessageContent(msg.message);
+  if (!messageContent || messageContent.protocolMessage) return null;
+
+  const senderJid = msg.key.participant || jid;
+  const senderName = msg.pushName || senderJid.split('@')[0];
+  const msgTs = getMessageTimestampSeconds(msg);
+
+  const payload = {
+    session_id: sessionId,
+    sender_jid: senderJid,
+    group_jid: jid.endsWith('@g.us') ? jid : null,
+    sender_name: senderName,
+    message_timestamp: msgTs,
+  };
+
+  if (messageContent.conversation || messageContent.extendedTextMessage) {
+    payload.text = messageContent.conversation || messageContent.extendedTextMessage?.text || "";
+  } else if (messageContent.imageMessage) {
+    if (downloadMedia) {
+      const normalizedMsg = messageContent === msg.message ? msg : { ...msg, message: messageContent };
+      const saved = await saveImage(sock, normalizedMsg);
+      if (saved) {
+        payload.text = messageContent.imageMessage.caption || "[image]";
+        payload.image_base64 = saved.buffer.toString("base64");
+      } else {
+        payload.text = messageContent.imageMessage.caption || "[image download failed]";
+      }
+    } else {
+      payload.text = messageContent.imageMessage.caption || "";
+    }
+  } else if (messageContent.buttonsResponseMessage) {
+    payload.text = messageContent.buttonsResponseMessage.selectedButtonId || "";
+  } else if (messageContent.templateButtonReplyMessage) {
+    payload.text = messageContent.templateButtonReplyMessage.selectedId || "";
+  } else if (messageContent.listResponseMessage) {
+    payload.text = messageContent.listResponseMessage.title || "";
+  } else if (messageContent.documentMessage) {
+    payload.text = `[document] ${messageContent.documentMessage.caption || messageContent.documentMessage.fileName || ""}`;
+  }
+
+  return payload.text ? payload : null;
+}
+
+async function archiveOnlyMessage(sessionId, sock, msg) {
+  try {
+    const msgId = msg.key?.id;
+    if (!msgId) return;
+    const payload = await buildMessagePayload(sessionId, sock, msg, false);
+    if (payload) {
+      await saveArchivedMessage(sessionId, msgId, payload);
+    }
+  } catch (_) {}
+}
 async function handleMessage(sessionId, sock, msg) {
   try {
     if (!msg.message) return;
@@ -78,8 +169,6 @@ async function handleMessage(sessionId, sock, msg) {
 
     const jid = msg.key.remoteJid;
     const isFromMe = msg.key.fromMe;
-    
-    // Correctly identify sender in groups vs direct messages
     const senderJid = msg.key.participant || jid;
     const senderName = msg.pushName || senderJid.split('@')[0];
 
@@ -90,69 +179,20 @@ async function handleMessage(sessionId, sock, msg) {
       return;
     }
 
-    let messageContent = msg.message;
-    while (
-      messageContent?.ephemeralMessage?.message ||
-      messageContent?.viewOnceMessage?.message ||
-      messageContent?.viewOnceMessageV2?.message ||
-      messageContent?.viewOnceMessageV2Extension?.message ||
-      messageContent?.documentWithCaptionMessage?.message
-    ) {
-      messageContent =
-        messageContent.ephemeralMessage?.message ||
-        messageContent.viewOnceMessage?.message ||
-        messageContent.viewOnceMessageV2?.message ||
-        messageContent.viewOnceMessageV2Extension?.message ||
-        messageContent.documentWithCaptionMessage?.message;
-    }
-
+    const messageContent = unwrapMessageContent(msg.message);
     if (messageContent.protocolMessage) {
       console.log(`[${sessionId}] ℹ️ Skipping protocol message.`);
       return;
     }
 
-    let payload = {
-      session_id: sessionId,
-      sender_jid: senderJid, // Use participant for group context
-      group_jid: jid.endsWith('@g.us') ? jid : null,
-      sender_name: senderName
-    };
-
     const msgType = Object.keys(messageContent)[0];
     console.log(`[${sessionId}] 📦 Message Type: ${msgType}`);
 
-    // Text & Extended Text
-    if (messageContent.conversation || messageContent.extendedTextMessage) {
-      payload.text = messageContent.conversation || messageContent.extendedTextMessage?.text || "";
-    } 
-    // Images
-    else if (messageContent.imageMessage) {
-      console.log(`[${sessionId}] 🖼️ Image detected, downloading...`);
-      const normalizedMsg = messageContent === msg.message ? msg : { ...msg, message: messageContent };
-      const saved = await saveImage(sock, normalizedMsg);
-      if (saved) {
-        payload.text = messageContent.imageMessage.caption || "[image]";
-        payload.image_base64 = saved.buffer.toString("base64");
-      } else {
-        payload.text = messageContent.imageMessage.caption || "[image download failed]";
+    const payload = await buildMessagePayload(sessionId, sock, msg, true);
+    if (payload && payload.text) {
+      if (msgId) {
+        await saveArchivedMessage(sessionId, msgId, payload);
       }
-    }
-    // Buttons & Templates
-    else if (messageContent.buttonsResponseMessage) {
-      payload.text = messageContent.buttonsResponseMessage.selectedButtonId || "";
-    }
-    else if (messageContent.templateButtonReplyMessage) {
-      payload.text = messageContent.templateButtonReplyMessage.selectedId || "";
-    }
-    else if (messageContent.listResponseMessage) {
-      payload.text = messageContent.listResponseMessage.title || "";
-    }
-    // Document
-    else if (messageContent.documentMessage) {
-      payload.text = `[document] ${messageContent.documentMessage.caption || messageContent.documentMessage.fileName || ""}`;
-    }
-
-    if (payload.text) {
       console.log(`[${sessionId}] 📡 Notifying backend for message: "${payload.text.substring(0, 30)}..."`);
       await notifyBackend(payload);
     } else {
@@ -339,6 +379,29 @@ async function restoreSessionFleet() {
 app.post('/sessions/restore', async (req, res) => {
   const restored = await restoreSessionFleet();
   res.json({ status: "restored", sessions: restored });
+});
+
+app.post('/sessions/backfill', async (req, res) => {
+  const { session_id, start_ts, end_ts } = req.body;
+  if (!start_ts || !end_ts) {
+    return res.status(400).json({ error: "Missing start_ts or end_ts" });
+  }
+
+  console.log(`⏪ Backfill requested for ${session_id || 'ALL sessions'} from ${start_ts} to ${end_ts}`);
+  const archived = await getArchivedMessages(session_id || null, start_ts, end_ts);
+  let forwarded = 0;
+
+  for (const payload of archived) {
+    const resp = await notifyBackend(payload);
+    if (resp) forwarded += 1;
+  }
+
+  res.json({
+    status: "completed",
+    session_id: session_id || "all",
+    scanned: archived.length,
+    forwarded,
+  });
 });
 
 const PORT = process.env.PORT || process.env.CONTROL_PORT || 8001;

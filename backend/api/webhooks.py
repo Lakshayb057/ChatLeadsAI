@@ -92,6 +92,7 @@ class WhatsAppMessage(BaseModel):
     media_url: Optional[str] = None
     media_type: Optional[str] = None
     image_base64: Optional[str] = None
+    message_timestamp: Optional[int] = None
 
 async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[bytes]):
     try:
@@ -258,6 +259,11 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                         l_city = lead.get("city", "absent") if allow_city else "absent"
                         l_company = lead.get("company", "absent") if allow_company else "absent"
                         l_designation = lead.get("designation", "absent") if allow_designation else "absent"
+                        received_dt = (
+                            datetime.utcfromtimestamp(msg.message_timestamp)
+                            if msg.message_timestamp and msg.message_timestamp > 0
+                            else datetime.utcnow()
+                        )
                         # Save new bulk contact
                         bulk_data = {
                             "user_id": session.user_id,
@@ -278,7 +284,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                             "application_status": l_app if l_app != "absent" else None,
                             "confidence": extracted.get('confidence', 0.5),
                             "lead_score": extracted.get('lead_score', 'Cold'),
-                            "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[bulk image screenshot]"
+                            "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[bulk image screenshot]",
+                            "created_at": received_dt
                         }
                         bulk_contact = BulkContact(**bulk_data)
                         db.add(bulk_contact)
@@ -408,6 +415,11 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
 
                 # ALWAYS CREATE A NEW LEAD for each message with valid data
                 # Even if same sender, each message represents a potential different person
+                received_dt = (
+                    datetime.utcfromtimestamp(msg.message_timestamp)
+                    if msg.message_timestamp and msg.message_timestamp > 0
+                    else datetime.utcnow()
+                )
                 contact_data = {
                     "user_id": session.user_id,
                     "session_id": msg.session_id,
@@ -428,7 +440,8 @@ async def process_lead_background(msg: WhatsAppMessage, image_bytes: Optional[by
                     "confidence": extracted.get('confidence', 0.5),
                     "lead_score": extracted.get('lead_score', 'Cold'),
                     "source_message": msg.text[:500] if msg.text and msg.text not in ["[image]", "[media]"] else "[media message]",
-                    "source_type": "image" if image_bytes else "text"
+                    "source_type": "image" if image_bytes else "text",
+                    "created_at": received_dt
                 }
                 
                 print(f"\n💾 Creating NEW lead record:")

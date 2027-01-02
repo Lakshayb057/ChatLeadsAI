@@ -29,6 +29,9 @@ class WhatsAppSession(SQLModel, table=True):
     session_id: str = Field(index=True)  # Baileys session ID
     status: str = "disconnected"  # connected, disconnected, linking
     qr_code: Optional[str] = None
+    phone_number: Optional[str] = Field(default=None, nullable=True)
+    wa_name: Optional[str] = Field(default=None, nullable=True)
+    platform: Optional[str] = Field(default=None, nullable=True)
     last_seen: datetime = Field(default_factory=datetime.utcnow)
 
 class Contact(SQLModel, table=True):
