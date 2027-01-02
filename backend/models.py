@@ -21,6 +21,7 @@ class User(SQLModel, table=True):
     allow_city: bool = Field(default=True)
     allow_company: bool = Field(default=True)
     allow_designation: bool = Field(default=True)
+    alert_email: Optional[str] = Field(default=None, nullable=True)
     created_at: datetime = Field(default_factory=datetime.utcnow)
 
 class WhatsAppSession(SQLModel, table=True):
@@ -30,6 +31,7 @@ class WhatsAppSession(SQLModel, table=True):
     status: str = "disconnected"  # connected, disconnected, linking
     qr_code: Optional[str] = None
     phone_number: Optional[str] = Field(default=None, nullable=True)
+    wa_jid: Optional[str] = Field(default=None, nullable=True)
     wa_name: Optional[str] = Field(default=None, nullable=True)
     platform: Optional[str] = Field(default=None, nullable=True)
     last_seen: datetime = Field(default_factory=datetime.utcnow)
@@ -130,6 +132,21 @@ class BulkContact(SQLModel, table=True):
     source_message: Optional[str] = None
     status: str = Field(default="pending")  # pending, added
     created_at: datetime = Field(default_factory=datetime.utcnow)
+
+
+class EmailSettings(SQLModel, table=True):
+    id: Optional[int] = Field(default=None, primary_key=True)
+    enabled: bool = Field(default=False)
+    provider: str = Field(default="resend")  # resend, brevo, sender, smtp
+    api_key: Optional[str] = Field(default=None, nullable=True)
+    from_email: Optional[str] = Field(default=None, nullable=True)
+    from_name: str = Field(default="ChatLeads AI Alerts")
+    smtp_host: Optional[str] = Field(default=None, nullable=True)
+    smtp_port: Optional[int] = Field(default=587, nullable=True)
+    smtp_username: Optional[str] = Field(default=None, nullable=True)
+    smtp_password: Optional[str] = Field(default=None, nullable=True)
+    smtp_use_tls: bool = Field(default=True)
+    updated_at: datetime = Field(default_factory=datetime.utcnow)
 
 
 

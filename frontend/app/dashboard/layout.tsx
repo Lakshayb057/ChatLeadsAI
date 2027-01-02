@@ -17,7 +17,8 @@ import {
   Database,
   Cpu,
   Globe,
-  User
+  User,
+  Mail
 } from 'lucide-react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -150,6 +151,7 @@ function DashboardShell({ children }: { children: React.ReactNode }) {
       { id: 'database', label: 'Database', icon: <Database size={16} /> },
     ] : []),
     { id: 'agents', label: 'Agents Location', icon: <Users size={16} /> },
+    { id: 'alerts', label: 'Email & Alerts', icon: <Mail size={16} /> },
     ...(role === 'superadmin' ? [
       { id: 'api', label: 'API & Webhooks', icon: <Globe size={16} /> },
       { id: 'account', label: 'Account', icon: <User size={16} /> },

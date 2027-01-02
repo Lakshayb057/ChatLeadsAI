@@ -341,11 +341,12 @@ async function restoreSessionFleet() {
 
   // 1. Load directly from MongoDB wa_auth so saved Baileys creds always restore
   const mongoIds = await listMongoAuthSessions();
-  for (const id of mongoIds) {
-    if (id) sessionIds.add(id);
+  const mongoSet = new Set(mongoIds.filter(Boolean));
+  for (const id of mongoSet) {
+    sessionIds.add(id);
   }
 
-  // 2. Also merge registered sessions from backend DB
+  // 2. Also merge registered sessions from backend DB & detect DB vs wa_auth mismatches
   try {
     console.log("📂 Restoring session fleet from database & MongoDB wa_auth...");
     const headers = process.env.INTERNAL_API_SECRET
@@ -353,8 +354,34 @@ async function restoreSessionFleet() {
       : {};
     const response = await axios.get(`${BACKEND_URL}/sessions/internal/fleet`, { headers, timeout: 10000 });
     const dbSessions = Array.isArray(response.data) ? response.data : [];
+    const dbSet = new Set();
     for (const session of dbSessions) {
-      if (session?.session_id) sessionIds.add(session.session_id);
+      if (session?.session_id) {
+        dbSet.add(session.session_id);
+        sessionIds.add(session.session_id);
+        if (session.status === "connected" && !mongoSet.has(session.session_id)) {
+          console.warn(`⚠️ Session mismatch: '${session.session_id}' is 'connected' in DB but missing in wa_auth.`);
+          axios.post(`${BACKEND_URL}/sessions/internal/alert`, {
+            session_id: session.session_id,
+            alert_type: "session_db_mismatch",
+            title: "Session Auth Missing in Database",
+            message: `Session '${session.session_id}' is marked connected in DB, but its WhatsApp auth credentials are missing in wa_auth. Please re-scan the QR code.`,
+            details: { "DB Status": session.status, "Mongo wa_auth": "Missing" }
+          }, { headers, timeout: 8000 }).catch(() => {});
+        }
+      }
+    }
+    for (const mongoId of mongoSet) {
+      if (!dbSet.has(mongoId)) {
+        console.warn(`⚠️ Session mismatch: '${mongoId}' exists in wa_auth but is not registered in backend DB.`);
+        axios.post(`${BACKEND_URL}/sessions/internal/alert`, {
+          session_id: mongoId,
+          alert_type: "session_db_mismatch",
+          title: "Unregistered WhatsApp Auth Session",
+          message: `Session '${mongoId}' has auth credentials in wa_auth that do not match any active session record in the database.`,
+          details: { "Mongo wa_auth": "Present", "Backend DB": "Missing" }
+        }, { headers, timeout: 8000 }).catch(() => {});
+      }
     }
   } catch (err) {
     console.error("⚠️ Backend fleet fetch failed (will still restore MongoDB wa_auth sessions):", err.message);

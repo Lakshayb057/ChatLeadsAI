@@ -48,8 +48,18 @@ class QRSync(BaseModel):
     qr_code: str
     status: Optional[str] = "linking"
     phone_number: Optional[str] = None
+    wa_jid: Optional[str] = None
     wa_name: Optional[str] = None
     platform: Optional[str] = None
+    alert_reason: Optional[str] = None
+
+
+class InternalAlertRequest(BaseModel):
+    session_id: str
+    alert_type: str
+    title: str
+    message: str
+    details: Optional[dict] = None
 
 
 class BackfillRequest(BaseModel):
@@ -67,6 +77,28 @@ async def internal_fleet_sessions(
         raise HTTPException(status_code=403, detail="Forbidden")
     sessions = db.query(WhatsAppSession).all()
     return [{"session_id": s.session_id, "status": s.status} for s in sessions]
+
+@router.post("/internal/alert")
+async def internal_session_alert(
+    payload: InternalAlertRequest,
+    x_internal_secret: Optional[str] = Header(default=None),
+):
+    expected = os.getenv("INTERNAL_API_SECRET", "").strip()
+    if expected and x_internal_secret != expected:
+        raise HTTPException(status_code=403, detail="Forbidden")
+
+    from services.email_service import notify_session_owner
+    asyncio.create_task(
+        notify_session_owner(
+            session_id=payload.session_id,
+            alert_type=payload.alert_type,
+            title=payload.title,
+            message=payload.message,
+            details=payload.details,
+        )
+    )
+    return {"status": "queued"}
+
 
 @router.post("/update-qr")
 async def update_qr(data: QRSync, db: Session = Depends(get_session)):
@@ -87,6 +119,10 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
         statement = select(WhatsAppSession).where(WhatsAppSession.session_id == data.session_id)
         session = db.exec(statement).first()
         
+        prev_status = session.status if session else None
+        prev_phone = session.phone_number if session else None
+        prev_jid = session.wa_jid if session else None
+
         if not session:
             print(f"Creating new session record: {data.session_id}")
             session = WhatsAppSession(
@@ -95,6 +131,7 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
                 status=data.status or "linking",
                 qr_code=data.qr_code,
                 phone_number=data.phone_number,
+                wa_jid=data.wa_jid,
                 wa_name=data.wa_name,
                 platform=data.platform,
                 last_seen=datetime.datetime.utcnow()
@@ -106,12 +143,15 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
             session.status = data.status or "linking"
             if data.phone_number is not None:
                 session.phone_number = data.phone_number
+            if data.wa_jid is not None:
+                session.wa_jid = data.wa_jid
             if data.wa_name is not None:
                 session.wa_name = data.wa_name
             if data.platform is not None:
                 session.platform = data.platform
             if data.status == "disconnected":
                 session.phone_number = None
+                session.wa_jid = None
                 session.wa_name = None
                 session.platform = None
             session.last_seen = datetime.datetime.utcnow()
@@ -123,6 +163,48 @@ async def update_qr(data: QRSync, db: Session = Depends(get_session)):
         cache_invalidate_prefix("sessions:")
         cache_invalidate_prefix("stats:")
         print(f"✅ DB Updated: {session.session_id} -> {session.status}")
+
+        # 3b. Fire email alerts on session mismatch or disconnect
+        from services.email_service import notify_session_owner
+        if (
+            data.status == "connected"
+            and prev_phone
+            and data.phone_number
+            and prev_phone != data.phone_number
+        ):
+            asyncio.create_task(
+                notify_session_owner(
+                    session_id=data.session_id,
+                    alert_type="session_db_mismatch",
+                    title="WhatsApp Session / DB Mismatch Detected",
+                    message=(
+                        f"Session '{data.session_id}' reconnected with a different WhatsApp number "
+                        f"than the one stored in the database."
+                    ),
+                    details={
+                        "Previous Phone": prev_phone,
+                        "New Phone": data.phone_number,
+                        "Previous JID": prev_jid or "N/A",
+                        "New JID": data.wa_jid or "N/A",
+                    },
+                )
+            )
+        elif data.status == "disconnected" and prev_status != "disconnected":
+            asyncio.create_task(
+                notify_session_owner(
+                    session_id=data.session_id,
+                    alert_type="session_disconnected",
+                    title="WhatsApp Device Disconnected",
+                    message=(
+                        f"WhatsApp session '{data.session_id}' has disconnected and stopped capturing leads."
+                    ),
+                    details={
+                        "Previous Status": prev_status or "unknown",
+                        "Previous Phone": prev_phone or "N/A",
+                        "Reason": data.alert_reason or "Device unlinked or session expired",
+                    },
+                )
+            )
 
         # 4. Broadcast Real-Time Update
         try:

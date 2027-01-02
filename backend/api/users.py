@@ -26,6 +26,7 @@ class UserResponse(BaseModel):
     allow_city: bool = True
     allow_company: bool = True
     allow_designation: bool = True
+    alert_email: Optional[str] = None
 
 class CompanyUserCreate(BaseModel):
     display_name: str
@@ -33,6 +34,7 @@ class CompanyUserCreate(BaseModel):
     password: str
     company_name: str
     max_sessions: int = 5
+    alert_email: Optional[str] = None
     allow_bulk: bool = False
     allow_name: bool = True
     allow_mobile: bool = True
@@ -60,6 +62,7 @@ class CompanyUserUpdate(BaseModel):
     allow_city: Optional[bool] = None
     allow_company: Optional[bool] = None
     allow_designation: Optional[bool] = None
+    alert_email: Optional[str] = None
 
 @router.get("/", response_model=List[UserResponse])
 def list_users(
@@ -114,7 +117,8 @@ def create_company_user(
         allow_dob=payload.allow_dob,
         allow_city=payload.allow_city,
         allow_company=payload.allow_company,
-        allow_designation=payload.allow_designation
+        allow_designation=payload.allow_designation,
+        alert_email=(payload.alert_email or "").strip() or None
     )
     
     db.add(new_user)
@@ -212,6 +216,8 @@ def update_company_user(
         target_user.allow_company = payload.allow_company
     if payload.allow_designation is not None:
         target_user.allow_designation = payload.allow_designation
+    if payload.alert_email is not None:
+        target_user.alert_email = payload.alert_email.strip() or None
     if payload.password:
         target_user.hashed_password = get_password_hash(payload.password)
 

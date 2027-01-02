@@ -15,7 +15,18 @@ const { useMongoDBAuthState, clearMongoAuth, getMongoUri } = require("./mongoAut
 
 const BACKEND_URL = (process.env.BACKEND_URL || 'http://localhost:8000').replace(/\/$/, '');
 
-async function connectWhatsApp(sessionId, onMessage, onStatusChange, onHistoryMessages) {
+async function sendInternalAlert(payload) {
+  try {
+    const headers = process.env.INTERNAL_API_SECRET
+      ? { "X-Internal-Secret": process.env.INTERNAL_API_SECRET }
+      : {};
+    await axios.post(`${BACKEND_URL}/sessions/internal/alert`, payload, { headers, timeout: 10000 });
+  } catch (err) {
+    console.error(`[${payload.session_id}] Internal alert failed:`, err.message);
+  }
+}
+
+async function connectWhatsApp(sessionId, onMessage, onStatusChange, onHistoryMessages, failureCount = 0) {
   const authPath = path.join(__dirname, `../auth/${sessionId}`);
   const useMongo = Boolean(getMongoUri());
 
@@ -83,22 +94,34 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange, onHistoryMe
         postWithRetry(`${BACKEND_URL}/sessions/update-qr`, {
           session_id: sessionId,
           qr_code: "",
-          status: "disconnected"
+          status: "disconnected",
+          alert_reason: `Device unlinked or logged out (code ${statusCode || 401})`
         }).catch(err => console.error(`[${sessionId}] Disconnect sync failed:`, err.message));
         if (onStatusChange) onStatusChange('disconnected');
       } 
       else {
+        const nextFailures = failureCount + 1;
+        if (nextFailures === 3) {
+          sendInternalAlert({
+            session_id: sessionId,
+            alert_type: "fleet_connection_error",
+            title: "WhatsApp Session Repeatedly Disconnecting",
+            message: `Session '${sessionId}' failed to stay connected after ${nextFailures} attempts.`,
+            details: { "Disconnect Code": String(statusCode || "unknown"), "Conflict (440)": String(isConflict) }
+          });
+        }
         const delayMs = isConflict ? 10000 : 5000;
         console.log(`[${sessionId}] 🔄 Reconnecting in ${delayMs/1000}s...`);
         if (onStatusChange) onStatusChange('reconnecting');
         setTimeout(() => {
-          connectWhatsApp(sessionId, onMessage, onStatusChange).then(newSock => {
+          connectWhatsApp(sessionId, onMessage, onStatusChange, onHistoryMessages, nextFailures).then(newSock => {
             if (onStatusChange) onStatusChange('reconnected', newSock);
           });
         }, delayMs);
       }
     }
  else if (connection === "open") {
+      failureCount = 0;
       console.log(`[${sessionId}] ✅ Connected Successfully`);
       
       // Deep Handshake: Verify session is actually ready
@@ -113,6 +136,7 @@ async function connectWhatsApp(sessionId, onMessage, onStatusChange, onHistoryMe
             qr_code: "",
             status: "connected",
             phone_number: phoneNumber,
+            wa_jid: rawId || null,
             wa_name: waName,
             platform: platform
           });

@@ -19,7 +19,10 @@ interface Lead {
   mobile: string;
   email: string;
   arn?: string | null;
+  pan_number?: string | null;
+  city?: string | null;
   company: string;
+  designation?: string | null;
   lead_score: string;
   confidence: number;
   source_message: string;
@@ -91,6 +94,7 @@ export default function LeadsDashboard() {
   const [filterCustomerType, setFilterCustomerType] = useState('');
   const [filterCardActive, setFilterCardActive] = useState('');
   const [filterSession, setFilterSession] = useState('');
+  const [filterCompany, setFilterCompany] = useState('');
   
   // Export Date Range Filters
   const [startDate, setStartDate] = useState('');
@@ -267,15 +271,32 @@ export default function LeadsDashboard() {
   const uniqueProducts = Array.from(new Set(leads.map(l => l.product_des).filter(Boolean))) as string[];
   const uniqueCustomerTypes = Array.from(new Set(leads.map(l => l.customer_type).filter(Boolean))) as string[];
   const uniqueCardActiveStatuses = Array.from(new Set(leads.map(l => l.card_active_status).filter(Boolean))) as string[];
-  const uniqueSessions = Array.from(new Set(leads.map(l => l.session_id).filter(Boolean))) as string[];
+  const uniqueCompanies = Array.from(new Set(leads.map(l => l.owner_company).filter(Boolean))) as string[];
+  const uniqueSessions = Array.from(new Set(
+    leads
+      .filter(l => !isSuperAdmin || !filterCompany || l.owner_company === filterCompany)
+      .map(l => l.session_id)
+      .filter(Boolean)
+  )) as string[];
+
+  useEffect(() => {
+    if (filterSession && !uniqueSessions.includes(filterSession)) {
+      setFilterSession('');
+    }
+  }, [filterCompany, filterSession, uniqueSessions]);
 
   // ── Resilient Filtering Heuristic ──
   const filteredLeads = leads.filter(lead => {
-    const matchSearch = 
-      (lead.extracted_name || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (lead.email || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (lead.mobile || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
-      (lead.arn || '').toLowerCase().includes(searchTerm.toLowerCase());
+    const q = searchTerm.trim().toLowerCase();
+    const matchSearch = !q ||
+      (lead.extracted_name || '').toLowerCase().includes(q) ||
+      (lead.email || '').toLowerCase().includes(q) ||
+      (lead.mobile || '').toLowerCase().includes(q) ||
+      (lead.arn || '').toLowerCase().includes(q) ||
+      (lead.pan_number || '').toLowerCase().includes(q) ||
+      (lead.city || '').toLowerCase().includes(q) ||
+      (lead.company || '').toLowerCase().includes(q) ||
+      (lead.designation || '').toLowerCase().includes(q);
       
     const matchState = !filterState || lead.state === filterState;
     const matchDecision = !filterDecision || lead.final_decision === filterDecision;
@@ -284,9 +305,10 @@ export default function LeadsDashboard() {
     const matchCustomerType = !filterCustomerType || lead.customer_type === filterCustomerType;
     const matchCardActive = !filterCardActive || lead.card_active_status === filterCardActive;
     const matchSession = !filterSession || lead.session_id === filterSession;
+    const matchCompany = !isSuperAdmin || !filterCompany || lead.owner_company === filterCompany;
 
     return matchSearch && matchState && matchDecision && matchKyc && matchProduct && 
-           matchCustomerType && matchCardActive && matchSession;
+           matchCustomerType && matchCardActive && matchSession && matchCompany;
   });
 
   // ── Dynamic calculations based on FILTERED results ──
@@ -444,13 +466,14 @@ export default function LeadsDashboard() {
     setFilterCustomerType('');
     setFilterCardActive('');
     setFilterSession('');
+    setFilterCompany('');
     setStartDate('');
     setEndDate('');
   };
 
   const isFiltersActive = searchTerm || filterState || filterDecision || filterKyc || 
                           filterProduct || filterCustomerType || filterCardActive || 
-                          filterSession || startDate || endDate;
+                          filterSession || filterCompany || startDate || endDate;
 
   const handleExportMatched = () => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
@@ -583,7 +606,7 @@ export default function LeadsDashboard() {
                 style={{ color: 'var(--text-ghost)' }} />
               <input 
                 type="text" 
-                placeholder="Fully functional search: query by Lead Name, Phone, Email, or ARN Ref..."
+                placeholder="Search by Lead Name, Phone, Email, App No, PAN, City, Company..."
                 value={searchTerm} 
                 onChange={e => setSearchTerm(e.target.value)}
                 className="input-dark w-full pl-11 pr-4 py-3.5 rounded-xl font-bold text-xs md:text-sm transition-all focus:ring-2 focus:ring-[var(--purple-mid)]"
@@ -683,6 +706,21 @@ export default function LeadsDashboard() {
                   {uniqueCardActiveStatuses.map(a => <option key={a} value={a}>{a}</option>)}
                 </select>
               </div>
+
+              {/* 8. Filter by Company (Superadmin) */}
+              {isSuperAdmin && (
+                <div className="space-y-1">
+                  <label className="block text-[9px] font-black uppercase tracking-wider text-[var(--text-muted)]">Company</label>
+                  <select 
+                    value={filterCompany} 
+                    onChange={e => setFilterCompany(e.target.value)}
+                    className="input-dark w-full px-3 py-2.5 rounded-lg font-bold text-xs cursor-pointer outline-none"
+                  >
+                    <option value="">All Companies</option>
+                    {uniqueCompanies.map(c => <option key={c} value={c}>{c}</option>)}
+                  </select>
+                </div>
+              )}
 
             </div>
 

@@ -299,6 +299,8 @@ export default function LeadsPage() {
     const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
     const params = new URLSearchParams();
     if (searchTerm) params.append('query', searchTerm);
+    if (filterExcelSync === 'synced') params.append('excel_updated', 'true');
+    if (filterExcelSync === 'not_synced') params.append('excel_updated', 'false');
     selectedExportSessions.forEach(s => params.append('session_ids', s));
     if (token) params.append('token', token);
     window.location.href = `${apiUrl}/contacts/export?${params}`;
@@ -341,8 +343,22 @@ export default function LeadsPage() {
     }
   }, [lastMessage]);
 
-  // Derive unique companies for the company filter dropdown
-  const uniqueCompanies = Array.from(new Set(leads.map(l => l.owner_company).filter(Boolean))) as string[];
+  // Derive unique companies from all sessions + loaded leads so selecting one company doesn't hide others
+  const uniqueCompanies = Array.from(new Set([
+    ...availableSessions.map(s => s.owner_company).filter(Boolean),
+    ...leads.map(l => l.owner_company).filter(Boolean),
+  ])) as string[];
+  const filteredSessionOptions = (isSuperAdmin && filterCompany)
+    ? availableSessions.filter(s => s.owner_company === filterCompany)
+    : availableSessions;
+  useEffect(() => {
+    if (filterSession && filterCompany) {
+      const selected = availableSessions.find(s => s.session_id === filterSession);
+      if (selected && selected.owner_company !== filterCompany) {
+        setFilterSession('');
+      }
+    }
+  }, [filterCompany, filterSession, availableSessions]);
 
   // Pagination helper functions
   const indexOfLastLead = currentPage * pageSize;
@@ -1097,7 +1113,7 @@ export default function LeadsPage() {
           <div className="relative flex-1 min-w-0 group">
             <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 transition-colors group-focus-within:text-[var(--purple-mid)] w-4 h-4"
               style={{ color: 'var(--text-ghost)' }} />
-            <input type="text" placeholder="Search by name, email, mobile..."
+            <input type="text" placeholder="Search name, mobile, email, App No, PAN, city, company..."
               value={searchTerm} onChange={e => setSearchTerm(e.target.value)}
               className="input-dark w-full pl-10 pr-4 py-2.5 rounded-xl font-bold text-xs md:text-sm" />
           </div>
@@ -1108,7 +1124,7 @@ export default function LeadsPage() {
                 className="hover:border-[var(--border-bright)] transition-colors text-xs"
                 style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}>
                 <option value="">All Sessions</option>
-                {availableSessions.map(s => (
+                {filteredSessionOptions.map(s => (
                   <option key={s.session_id} value={s.session_id}>
                     {s.session_id.replace(/_/g, ' ')}{s.owner_company ? ` — ${s.owner_company}` : ''}
                   </option>

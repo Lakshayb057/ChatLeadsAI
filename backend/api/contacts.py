@@ -154,8 +154,10 @@ def get_contacts(
         statement = statement.where(Contact.session_id == session_id)
     if score:
         statement = statement.where(Contact.lead_score == score)
-    if excel_updated is not None:
-        statement = statement.where(Contact.excel_updated == excel_updated)
+    if excel_updated is True:
+        statement = statement.where(Contact.excel_updated == True)
+    elif excel_updated is False:
+        statement = statement.where((Contact.excel_updated == False) | (Contact.excel_updated == None))
     if query:
         statement = statement.where(
             (Contact.extracted_name.contains(query)) | 
@@ -163,7 +165,9 @@ def get_contacts(
             (Contact.mobile.contains(query)) |
             (Contact.arn.contains(query)) |
             (Contact.pan_number.contains(query)) |
-            (Contact.city.contains(query))
+            (Contact.city.contains(query)) |
+            (Contact.company.contains(query)) |
+            (Contact.designation.contains(query))
         )
     
     if limit is not None:
@@ -289,6 +293,7 @@ async def export_contacts(
     session_ids: List[str] = Query(None),
     score: Optional[str] = None,
     query: Optional[str] = None,
+    excel_updated: Optional[bool] = None,
     db: Session = Depends(get_session),
     current_user: User = Depends(get_user_from_token_or_query)
 ):
@@ -299,7 +304,7 @@ async def export_contacts(
     import io
     from fastapi.responses import StreamingResponse
     
-    print(f"📊 Exporting leads with filters: sessions={session_ids}, score={score}, query={query}")
+    print(f"📊 Exporting leads with filters: sessions={session_ids}, score={score}, query={query}, excel_updated={excel_updated}")
     
     statement = select(Contact).order_by(Contact.created_at.desc())
     if current_user.role != "superadmin":
@@ -309,11 +314,20 @@ async def export_contacts(
         statement = statement.where(Contact.session_id.in_(session_ids))
     if score:
         statement = statement.where(Contact.lead_score == score)
+    if excel_updated is True:
+        statement = statement.where(Contact.excel_updated == True)
+    elif excel_updated is False:
+        statement = statement.where((Contact.excel_updated == False) | (Contact.excel_updated == None))
     if query:
         statement = statement.where(
             (Contact.extracted_name.contains(query)) | 
             (Contact.email.contains(query)) | 
-            (Contact.mobile.contains(query))
+            (Contact.mobile.contains(query)) |
+            (Contact.arn.contains(query)) |
+            (Contact.pan_number.contains(query)) |
+            (Contact.city.contains(query)) |
+            (Contact.company.contains(query)) |
+            (Contact.designation.contains(query))
         )
     
     contacts = db.exec(statement).all()

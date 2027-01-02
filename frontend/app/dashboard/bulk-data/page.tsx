@@ -5,9 +5,9 @@ import { motion, AnimatePresence } from 'framer-motion';
 import {
   Search, Check, Trash2, ShieldCheck, Database,
   Copy, Filter, RefreshCw, Layers, Calendar, User,
-  Phone, Mail, Key, MessageSquare, AlertCircle, Sparkles, Wifi
+  Phone, Mail, Key, MessageSquare, AlertCircle, Sparkles, Wifi, Building2
 } from 'lucide-react';
-import { useWebSocket } from '../../hooks/useWebSocket';
+import { useSharedWebSocket } from '../WebSocketContext';
 import { TopBarActions, TopBarFilters } from '../HeaderContext';
 
 interface BulkLead {
@@ -39,7 +39,10 @@ export default function BulkDataPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [filterSession, setFilterSession] = useState('');
+  const [filterCompany, setFilterCompany] = useState('');
+  const [role, setRole] = useState('user');
   const [statusTab, setStatusTab] = useState<'pending' | 'added'>('pending');
   const [selectedIds, setSelectedIds] = useState<number[]>([]);
   const [availableSessions, setAvailableSessions] = useState<SessionInfo[]>([]);
@@ -49,9 +52,19 @@ export default function BulkDataPage() {
   const [expandedRow, setExpandedRow] = useState<number | null>(null);
 
   const apiUrl = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
-  const rawWsUrl = process.env.NEXT_PUBLIC_WS_URL || 'ws://localhost:8000/ws';
-  const wsUrl = rawWsUrl.endsWith('/ws') ? rawWsUrl : `${rawWsUrl.replace(/\/$/, '')}/ws`;
-  const { lastMessage } = useWebSocket(wsUrl);
+  const { lastMessage } = useSharedWebSocket();
+  const isSuperAdmin = role === 'superadmin';
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setRole(localStorage.getItem('role') || 'user');
+    }
+  }, []);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(searchTerm), 250);
+    return () => clearTimeout(timer);
+  }, [searchTerm]);
 
   const fetchBulkLeads = async () => {
     try {
@@ -61,7 +74,7 @@ export default function BulkDataPage() {
 
       const params = new URLSearchParams();
       params.append('status', statusTab);
-      if (searchTerm) params.append('query', searchTerm);
+      if (debouncedSearch) params.append('query', debouncedSearch);
       if (filterSession) params.append('session_id', filterSession);
 
       const res = await fetch(`${apiUrl}/contacts/bulk?${params}`, { headers });
@@ -91,11 +104,33 @@ export default function BulkDataPage() {
 
   useEffect(() => {
     fetchBulkLeads();
-  }, [searchTerm, filterSession, statusTab]);
+  }, [debouncedSearch, filterSession, statusTab]);
 
   useEffect(() => {
     fetchSessions();
   }, []);
+
+  const uniqueCompanies = Array.from(new Set([
+    ...availableSessions.map(s => s.owner_company).filter(Boolean),
+    ...bulkLeads.map(l => l.owner_company).filter(Boolean),
+  ])) as string[];
+
+  const filteredSessionOptions = (isSuperAdmin && filterCompany)
+    ? availableSessions.filter(s => s.owner_company === filterCompany)
+    : availableSessions;
+
+  useEffect(() => {
+    if (filterSession && filterCompany) {
+      const selected = availableSessions.find(s => s.session_id === filterSession);
+      if (selected && selected.owner_company !== filterCompany) {
+        setFilterSession('');
+      }
+    }
+  }, [filterCompany, filterSession, availableSessions]);
+
+  const displayedBulkLeads = (isSuperAdmin && filterCompany)
+    ? bulkLeads.filter(l => l.owner_company === filterCompany)
+    : bulkLeads;
 
   useEffect(() => {
     if (lastMessage?.event === 'bulk_lead_updated' || lastMessage?.event === 'lead_updated') {
@@ -104,10 +139,10 @@ export default function BulkDataPage() {
   }, [lastMessage]);
 
   const toggleSelectAll = () => {
-    if (selectedIds.length === bulkLeads.length) {
+    if (selectedIds.length === displayedBulkLeads.length) {
       setSelectedIds([]);
     } else {
-      setSelectedIds(bulkLeads.map((l) => l.id));
+      setSelectedIds(displayedBulkLeads.map((l) => l.id));
     }
   };
 
@@ -279,7 +314,7 @@ export default function BulkDataPage() {
                 : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'
             }`}
           >
-            Pending ({statusTab === 'pending' ? bulkLeads.length : '...'} Active)
+            Pending ({statusTab === 'pending' ? displayedBulkLeads.length : '...'} Active)
           </button>
           <button
             onClick={() => {
@@ -310,7 +345,7 @@ export default function BulkDataPage() {
             />
           </div>
 
-          <div className="relative sm:w-64">
+          <div className="relative sm:w-56">
             <Wifi size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
             <select
               value={filterSession}
@@ -319,13 +354,32 @@ export default function BulkDataPage() {
               style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}
             >
               <option value="">All Sessions</option>
-              {availableSessions.map((s) => (
+              {filteredSessionOptions.map((s) => (
                 <option key={s.session_id} value={s.session_id}>
                   {s.session_id.replace(/_/g, ' ')} {s.owner_company ? `(${s.owner_company})` : ''}
                 </option>
               ))}
             </select>
           </div>
+
+          {isSuperAdmin && uniqueCompanies.length > 0 && (
+            <div className="relative sm:w-56">
+              <Building2 size={15} className="absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" style={{ color: 'var(--text-ghost)' }} />
+              <select
+                value={filterCompany}
+                onChange={(e) => setFilterCompany(e.target.value)}
+                className="hover:border-[var(--border-bright)] transition-colors text-xs font-bold"
+                style={{ ...selectStyle, paddingLeft: '2.35rem', paddingRight: '2rem', minHeight: '40px' }}
+              >
+                <option value="">All Companies</option>
+                {uniqueCompanies.map((comp) => (
+                  <option key={comp} value={comp}>
+                    {comp}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
         </div>
       </TopBarFilters>
 
@@ -387,7 +441,7 @@ export default function BulkDataPage() {
           )}
         </AnimatePresence>
 
-        {selectedIds.length === 0 && bulkLeads.length > 0 && (
+        {selectedIds.length === 0 && displayedBulkLeads.length > 0 && (
           <motion.button
             whileHover={{ scale: 1.03 }}
             whileTap={{ scale: 0.97 }}
@@ -427,7 +481,7 @@ export default function BulkDataPage() {
               <RefreshCw size={14} /> Retry Connection
             </button>
           </div>
-        ) : bulkLeads.length === 0 ? (
+        ) : displayedBulkLeads.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-20 text-center px-6">
             <div
               className="w-20 h-20 rounded-full flex items-center justify-center mb-6"
@@ -439,8 +493,8 @@ export default function BulkDataPage() {
               No bulk data found
             </h3>
             <p className="text-xs max-w-sm" style={{ color: 'var(--text-secondary)' }}>
-              {searchTerm || filterSession
-                ? 'No bulk leads match the selected search terms or session filters.'
+              {searchTerm || filterSession || filterCompany
+                ? 'No bulk leads match the selected search terms, session, or company filters.'
                 : `There are currently no ${statusTab} bulk leads in storage. Excel screenshots with multiple leads will show up here automatically.`}
             </p>
           </div>
@@ -453,7 +507,7 @@ export default function BulkDataPage() {
                     <input
                       type="checkbox"
                       className="w-4 h-4 rounded text-[var(--purple-mid)] focus:ring-[var(--purple-mid)] cursor-pointer"
-                      checked={selectedIds.length === bulkLeads.length}
+                      checked={displayedBulkLeads.length > 0 && selectedIds.length === displayedBulkLeads.length}
                       onChange={toggleSelectAll}
                     />
                   </th>
@@ -466,7 +520,7 @@ export default function BulkDataPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-[var(--border-subtle)]">
-                {bulkLeads.map((lead) => {
+                {displayedBulkLeads.map((lead) => {
                   const hasContactInfo = (lead.mobile && lead.mobile !== 'absent') || (lead.email && lead.email !== 'absent');
                   
                   return (

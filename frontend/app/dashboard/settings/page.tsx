@@ -7,7 +7,7 @@ import {
   Cpu, Database, User, Globe, Save,
   CheckCircle2, Zap, Shield, Activity, X,
   Users, Plus, Trash2, MapPin, Building2,
-  Eye, EyeOff, Copy, Check
+  Eye, EyeOff, Copy, Check, Mail, Send, BellRing
 } from 'lucide-react';
 
 function ProviderCard({ name, selected, desc, onClick }: { name: string; selected: boolean; desc: string; onClick: () => void }) {
@@ -115,7 +115,7 @@ function SectionCard({ icon, title, subtitle, children }: { icon: React.ReactNod
   );
 }
 
-const VALID_TABS = new Set(['ai', 'database', 'agents', 'api', 'account']);
+const VALID_TABS = new Set(['ai', 'database', 'agents', 'alerts', 'api', 'account']);
 
 export default function SettingsPage() {
   return (
@@ -145,6 +145,30 @@ function SettingsContent() {
   const [agentError, setAgentError] = useState('');
   const [agentSuccess, setAgentSuccess] = useState('');
 
+  // Company / User Alert Receiving Email states
+  const [alertEmail, setAlertEmail] = useState('');
+  const [savingAlertEmail, setSavingAlertEmail] = useState(false);
+  const [alertEmailMsg, setAlertEmailMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  // Superadmin Custom Domain Email Sender states
+  const [emailEnabled, setEmailEnabled] = useState(false);
+  const [emailProvider, setEmailProvider] = useState('resend');
+  const [emailApiKey, setEmailApiKey] = useState('');
+  const [showEmailApiKey, setShowEmailApiKey] = useState(false);
+  const [fromEmail, setFromEmail] = useState('');
+  const [fromName, setFromName] = useState('ChatLeads AI Alerts');
+  const [smtpHost, setSmtpHost] = useState('');
+  const [smtpPort, setSmtpPort] = useState('587');
+  const [smtpUsername, setSmtpUsername] = useState('');
+  const [smtpPassword, setSmtpPassword] = useState('');
+  const [showSmtpPass, setShowSmtpPass] = useState(false);
+  const [smtpUseTls, setSmtpUseTls] = useState(true);
+  const [savingEmailCfg, setSavingEmailCfg] = useState(false);
+  const [emailCfgMsg, setEmailCfgMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+  const [testToEmail, setTestToEmail] = useState('');
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [testEmailMsg, setTestEmailMsg] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
   const rawApiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000';
   const apiUrl = rawApiUrl.replace(/\/$/, '');
 
@@ -171,16 +195,135 @@ function SettingsContent() {
       const storedRole = localStorage.getItem('role') || 'user';
       setRole(storedRole);
       if (storedRole !== 'superadmin') {
-        setActiveTab('agents');
+        setActiveTab(tabParam === 'alerts' ? 'alerts' : 'agents');
       } else if (tabParam && VALID_TABS.has(tabParam)) {
         setActiveTab(tabParam);
       }
     }
   }, [searchParams]);
 
+  const fetchEmailAlertSettings = async (currentRole: string) => {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const headers: HeadersInit = token ? { Authorization: `Bearer ${token}` } : {};
+      const resAlert = await fetch(`${apiUrl}/settings/alert-email`, { headers });
+      if (resAlert.ok) {
+        const d = await resAlert.json();
+        setAlertEmail(d.alert_email || '');
+      }
+      if (currentRole === 'superadmin') {
+        const resCfg = await fetch(`${apiUrl}/settings/email`, { headers });
+        if (resCfg.ok) {
+          const c = await resCfg.json();
+          setEmailEnabled(Boolean(c.enabled));
+          setEmailProvider(c.provider || 'resend');
+          setEmailApiKey(c.api_key || '');
+          setFromEmail(c.from_email || '');
+          setFromName(c.from_name || 'ChatLeads AI Alerts');
+          setSmtpHost(c.smtp_host || '');
+          setSmtpPort(String(c.smtp_port || 587));
+          setSmtpUsername(c.smtp_username || '');
+          setSmtpPassword(c.smtp_password || '');
+          setSmtpUseTls(c.smtp_use_tls !== false);
+        }
+      }
+    } catch (e) {
+      console.error('Failed to load email settings', e);
+    }
+  };
+
   useEffect(() => {
     fetchAgents();
+    const storedRole = typeof window !== 'undefined' ? localStorage.getItem('role') || 'user' : 'user';
+    fetchEmailAlertSettings(storedRole);
   }, []);
+
+  const handleSaveAlertEmail = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingAlertEmail(true);
+    setAlertEmailMsg(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const res = await fetch(`${apiUrl}/settings/alert-email`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({ alert_email: alertEmail.trim() || null }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to save alert email');
+      setAlertEmailMsg({ type: 'ok', text: data.alert_email ? `Alerts will be sent to ${data.alert_email}` : 'Alert receiving email cleared.' });
+    } catch (err: any) {
+      setAlertEmailMsg({ type: 'err', text: err.message || 'Could not update alert email' });
+    } finally {
+      setSavingAlertEmail(false);
+    }
+  };
+
+  const buildEmailPayload = () => ({
+    enabled: emailEnabled,
+    provider: emailProvider,
+    api_key: emailApiKey.trim() || null,
+    from_email: fromEmail.trim() || null,
+    from_name: fromName.trim() || 'ChatLeads AI Alerts',
+    smtp_host: smtpHost.trim() || null,
+    smtp_port: Number(smtpPort) || 587,
+    smtp_username: smtpUsername.trim() || null,
+    smtp_password: smtpPassword || null,
+    smtp_use_tls: smtpUseTls,
+  });
+
+  const handleSaveEmailSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingEmailCfg(true);
+    setEmailCfgMsg(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const res = await fetch(`${apiUrl}/settings/email`, {
+        method: 'PUT',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify(buildEmailPayload()),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to save email sender config');
+      setEmailCfgMsg({ type: 'ok', text: `Saved ${data.provider.toUpperCase()} sender configuration.` });
+    } catch (err: any) {
+      setEmailCfgMsg({ type: 'err', text: err.message || 'Failed to save email settings' });
+    } finally {
+      setSavingEmailCfg(false);
+    }
+  };
+
+  const handleSendTestEmail = async () => {
+    setSendingTestEmail(true);
+    setTestEmailMsg(null);
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('token') : null;
+      const res = await fetch(`${apiUrl}/settings/email/test`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        },
+        body: JSON.stringify({
+          to_email: testToEmail.trim(),
+          settings: buildEmailPayload(),
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || 'Failed to send test email');
+      setTestEmailMsg({ type: 'ok', text: data.detail || 'Test email delivered!' });
+    } catch (err: any) {
+      setTestEmailMsg({ type: 'err', text: err.message || 'Test email failed' });
+    } finally {
+      setSendingTestEmail(false);
+    }
+  };
 
   const handleAddAgent = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -340,6 +483,226 @@ function SettingsContent() {
                     </div>
                   </div>
                 </SectionCard>
+              </motion.div>
+            )}
+
+            {activeTab === 'alerts' && (
+              <motion.div key="alerts" initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -20 }} className="space-y-6">
+                {/* 1. Receiving Alert Email (Company Admin & Superadmin) */}
+                <SectionCard
+                  icon={<BellRing size={20} className="md:w-[22px] md:h-[22px]" />}
+                  title="Fleet Alert Receiving Email"
+                  subtitle="Receive instant emails if a WhatsApp device disconnects or a session/DB mismatch occurs"
+                >
+                  <form onSubmit={handleSaveAlertEmail} className="space-y-4">
+                    <div className="space-y-1.5">
+                      <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
+                        Receiving Alert Email
+                      </label>
+                      <div className="relative flex items-center">
+                        <Mail size={16} className="absolute left-4 text-[var(--text-ghost)] pointer-events-none" />
+                        <input
+                          type="email"
+                          placeholder="alerts@yourcompany.com"
+                          value={alertEmail}
+                          onChange={(e) => setAlertEmail(e.target.value)}
+                          className="input-dark w-full pl-11 pr-4 py-3.5 rounded-xl font-bold text-xs md:text-sm"
+                        />
+                      </div>
+                      <p className="text-[11px] font-medium" style={{ color: 'var(--text-muted)' }}>
+                        Triggered automatically on device unlink/disconnect, repeated connection failures, or WhatsApp session vs database mismatches.
+                      </p>
+                    </div>
+
+                    {alertEmailMsg && (
+                      <div className={`p-3 rounded-xl text-xs font-bold ${alertEmailMsg.type === 'ok' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'}`}>
+                        {alertEmailMsg.text}
+                      </div>
+                    )}
+
+                    <button
+                      type="submit"
+                      disabled={savingAlertEmail}
+                      className="btn-primary px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 disabled:opacity-60"
+                    >
+                      <Save size={14} /> {savingAlertEmail ? 'Saving...' : 'Save Receiving Email'}
+                    </button>
+                  </form>
+                </SectionCard>
+
+                {/* 2. Superadmin Custom Domain Email Sender Configuration */}
+                {role === 'superadmin' && (
+                  <SectionCard
+                    icon={<Mail size={20} className="md:w-[22px] md:h-[22px]" />}
+                    title="Custom Domain Email Sender"
+                    subtitle="Configure third-party transactional email delivery (Resend, Brevo, Sender.net, or SMTP) for all company alerts"
+                  >
+                    <form onSubmit={handleSaveEmailSettings} className="space-y-5">
+                      <div className="flex items-center justify-between p-4 rounded-xl border" style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-subtle)' }}>
+                        <div>
+                          <p className="text-xs font-black text-[var(--text-primary)] uppercase tracking-wider">Enable Automated Fleet Alert Emails</p>
+                          <p className="text-[11px] font-medium mt-0.5" style={{ color: 'var(--text-secondary)' }}>Send emails to company admins when their devices disconnect or mismatch</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={emailEnabled}
+                          onChange={(e) => setEmailEnabled(e.target.checked)}
+                          className="w-5 h-5 accent-[#2563eb] cursor-pointer"
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <ProviderCard
+                          name="Resend (Recommended)"
+                          selected={emailProvider === 'resend'}
+                          desc="HTTPS API • Custom Domain DKIM/SPF"
+                          onClick={() => setEmailProvider('resend')}
+                        />
+                        <ProviderCard
+                          name="Brevo (Sendinblue)"
+                          selected={emailProvider === 'brevo'}
+                          desc="HTTPS API • 300 Free Emails/Day"
+                          onClick={() => setEmailProvider('brevo')}
+                        />
+                        <ProviderCard
+                          name="Sender.net"
+                          selected={emailProvider === 'sender'}
+                          desc="HTTPS API • Custom Domain Sender"
+                          onClick={() => setEmailProvider('sender')}
+                        />
+                        <ProviderCard
+                          name="Custom SMTP"
+                          selected={emailProvider === 'smtp'}
+                          desc="Direct SMTP Host & TLS"
+                          onClick={() => setEmailProvider('smtp')}
+                        />
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div className="space-y-1.5">
+                          <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
+                            From Email (Custom Domain)
+                          </label>
+                          <input
+                            type="email"
+                            placeholder="alerts@yourdomain.com"
+                            value={fromEmail}
+                            onChange={(e) => setFromEmail(e.target.value)}
+                            className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm"
+                          />
+                        </div>
+                        <div className="space-y-1.5">
+                          <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
+                            From Name
+                          </label>
+                          <input
+                            type="text"
+                            placeholder="ChatLeads AI Alerts"
+                            value={fromName}
+                            onChange={(e) => setFromName(e.target.value)}
+                            className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs md:text-sm"
+                          />
+                        </div>
+                      </div>
+
+                      {emailProvider !== 'smtp' ? (
+                        <div className="space-y-1.5">
+                          <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
+                            {emailProvider.toUpperCase()} API Key / Token
+                          </label>
+                          <div className="relative flex items-center">
+                            <input
+                              type={showEmailApiKey ? 'text' : 'password'}
+                              placeholder={`Paste your ${emailProvider} API key`}
+                              value={emailApiKey}
+                              onChange={(e) => setEmailApiKey(e.target.value)}
+                              className="input-dark w-full pl-4 pr-12 py-3 rounded-xl font-bold text-xs md:text-sm"
+                            />
+                            <button
+                              type="button"
+                              onClick={() => setShowEmailApiKey((v) => !v)}
+                              className="absolute right-3 p-1.5 text-[var(--text-muted)] hover:text-[#2563eb]"
+                            >
+                              {showEmailApiKey ? <EyeOff size={15} /> : <Eye size={15} />}
+                            </button>
+                          </div>
+                        </div>
+                      ) : (
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>SMTP Host</label>
+                            <input type="text" placeholder="smtp.yourdomain.com" value={smtpHost} onChange={(e) => setSmtpHost(e.target.value)} className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>SMTP Port</label>
+                            <input type="number" placeholder="587" value={smtpPort} onChange={(e) => setSmtpPort(e.target.value)} className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>SMTP Username</label>
+                            <input type="text" placeholder="alerts@yourdomain.com" value={smtpUsername} onChange={(e) => setSmtpUsername(e.target.value)} className="input-dark w-full px-4 py-3 rounded-xl font-bold text-xs" />
+                          </div>
+                          <div className="space-y-1.5">
+                            <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>SMTP Password</label>
+                            <div className="relative flex items-center">
+                              <input type={showSmtpPass ? 'text' : 'password'} placeholder="SMTP Password" value={smtpPassword} onChange={(e) => setSmtpPassword(e.target.value)} className="input-dark w-full pl-4 pr-10 py-3 rounded-xl font-bold text-xs" />
+                              <button type="button" onClick={() => setShowSmtpPass((v) => !v)} className="absolute right-3 p-1 text-[var(--text-muted)]">
+                                {showSmtpPass ? <EyeOff size={14} /> : <Eye size={14} />}
+                              </button>
+                            </div>
+                          </div>
+                          <label className="flex items-center gap-2 text-xs font-bold text-[var(--text-primary)] sm:col-span-2 cursor-pointer">
+                            <input type="checkbox" checked={smtpUseTls} onChange={(e) => setSmtpUseTls(e.target.checked)} className="w-4 h-4 accent-[#2563eb]" />
+                            Use STARTTLS encryption
+                          </label>
+                        </div>
+                      )}
+
+                      {emailCfgMsg && (
+                        <div className={`p-3 rounded-xl text-xs font-bold ${emailCfgMsg.type === 'ok' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'}`}>
+                          {emailCfgMsg.text}
+                        </div>
+                      )}
+
+                      <button
+                        type="submit"
+                        disabled={savingEmailCfg}
+                        className="btn-primary px-6 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center gap-2 disabled:opacity-60"
+                      >
+                        <Save size={14} /> {savingEmailCfg ? 'Saving...' : 'Save Sender Configuration'}
+                      </button>
+                    </form>
+
+                    {/* Send Test Email */}
+                    <div className="pt-4 border-t space-y-3" style={{ borderColor: 'var(--border-subtle)' }}>
+                      <label className="block text-[10px] font-black uppercase tracking-[0.2em]" style={{ color: 'var(--text-secondary)' }}>
+                        Verify Delivery (Send Test Email)
+                      </label>
+                      <div className="flex flex-col sm:flex-row gap-2.5">
+                        <input
+                          type="email"
+                          placeholder="recipient@example.com"
+                          value={testToEmail}
+                          onChange={(e) => setTestToEmail(e.target.value)}
+                          className="input-dark flex-1 px-4 py-3 rounded-xl font-bold text-xs md:text-sm"
+                        />
+                        <button
+                          type="button"
+                          onClick={handleSendTestEmail}
+                          disabled={sendingTestEmail || !testToEmail.trim()}
+                          className="px-5 py-3 rounded-xl font-black text-xs uppercase tracking-widest flex items-center justify-center gap-2 border transition-colors disabled:opacity-50"
+                          style={{ background: 'var(--bg-hover)', borderColor: 'var(--border-bright)', color: 'var(--purple-mid)' }}
+                        >
+                          <Send size={14} /> {sendingTestEmail ? 'Sending...' : 'Send Test'}
+                        </button>
+                      </div>
+                      {testEmailMsg && (
+                        <div className={`p-3 rounded-xl text-xs font-bold ${testEmailMsg.type === 'ok' ? 'bg-emerald-500/10 text-emerald-600 border border-emerald-500/20' : 'bg-red-500/10 text-red-500 border border-red-500/20'}`}>
+                          {testEmailMsg.text}
+                        </div>
+                      )}
+                    </div>
+                  </SectionCard>
+                )}
               </motion.div>
             )}
 

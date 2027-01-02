@@ -26,6 +26,7 @@ interface CompanyUser {
   allow_city: boolean;
   allow_company: boolean;
   allow_designation: boolean;
+  alert_email?: string | null;
 }
 
 const API_URL = (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/, '');
@@ -54,6 +55,7 @@ export default function CompaniesPage() {
   const [allowCity, setAllowCity] = useState(true);
   const [allowCompany, setAllowCompany] = useState(true);
   const [allowDesignation, setAllowDesignation] = useState(true);
+  const [alertEmail, setAlertEmail] = useState('');
   const [formError, setFormError] = useState('');
 
   // Fetch registered companies
@@ -120,6 +122,7 @@ export default function CompaniesPage() {
         allow_city: allowCity,
         allow_company: allowCompany,
         allow_designation: allowDesignation,
+        alert_email: alertEmail.trim() || null,
       };
 
       if (!isEditing || password.trim()) {
@@ -160,6 +163,7 @@ export default function CompaniesPage() {
       setAllowCity(true);
       setAllowCompany(true);
       setAllowDesignation(true);
+      setAlertEmail('');
       
       // Refresh list
       fetchCompanies();
@@ -186,6 +190,7 @@ export default function CompaniesPage() {
     setAllowCity(user.allow_city !== false);
     setAllowCompany(user.allow_company !== false);
     setAllowDesignation(user.allow_designation !== false);
+    setAlertEmail(user.alert_email || '');
     setPassword(''); // leave blank for no change
     setModalOpen(true);
   };
@@ -206,6 +211,7 @@ export default function CompaniesPage() {
     setAllowCity(true);
     setAllowCompany(true);
     setAllowDesignation(true);
+    setAlertEmail('');
     setPassword('');
     setModalOpen(true);
   };
@@ -340,6 +346,9 @@ export default function CompaniesPage() {
                     <td className="py-6 px-6">
                       <p className="text-sm font-black text-[var(--text-primary)]">{user.display_name}</p>
                       <p className="text-xs font-bold text-[var(--text-secondary)] mt-0.5">{user.email}</p>
+                      <p className="text-[10px] font-bold mt-1 flex items-center gap-1" style={{ color: user.alert_email ? '#2563eb' : 'var(--text-ghost)' }}>
+                        <Mail size={10} /> {user.alert_email ? `Alerts: ${user.alert_email}` : 'Alerts: Not configured'}
+                      </p>
                     </td>
                     <td className="py-6 px-6">
                       <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-black"
@@ -447,6 +456,17 @@ export default function CompaniesPage() {
                   <input type="email" required placeholder="admin@company.com"
                     className="input-dark w-full pl-9 pr-4 py-3 rounded-xl text-sm font-bold text-[var(--text-primary)]"
                     value={email} onChange={e => setEmail(e.target.value)} />
+                </div>
+              </div>
+
+              {/* Alert Receiving Email */}
+              <div className="space-y-1.5">
+                <label className="block text-[10px] font-black uppercase tracking-[0.15em] text-[var(--text-secondary)]">Fleet Alert Receiving Email</label>
+                <div className="relative group">
+                  <Mail className="absolute left-3.5 top-1/2 -translate-y-1/2 text-blue-500" size={14} />
+                  <input type="email" placeholder="alerts@company.com (receives disconnect/mismatch alerts)"
+                    className="input-dark w-full pl-9 pr-4 py-3 rounded-xl text-sm font-bold text-[var(--text-primary)]"
+                    value={alertEmail} onChange={e => setAlertEmail(e.target.value)} />
                 </div>
               </div>
 
